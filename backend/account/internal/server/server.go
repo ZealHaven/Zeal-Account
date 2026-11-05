@@ -106,6 +106,7 @@ func New(d Deps) (http.Handler, error) {
 		api.Get("/personas", personaH.List)
 		api.Post("/personas", personaH.Create)
 		api.Patch("/personas/{id}", personaH.Update)
+		api.Delete("/personas/{id}", personaH.Delete)
 		api.With(limiter.Protect("identity-otp", 10, time.Hour)).Post("/personas/{id}/identity/verify", identityH.Request)
 		api.Post("/personas/{id}/identity/confirm", identityH.Confirm)
 

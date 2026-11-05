@@ -192,6 +192,21 @@ func (r *Persona) Update(ctx context.Context, id, accountID uuid.UUID, name, des
 	return p, nil
 }
 
+// Delete removes a persona owned by the account. Returns ErrNotFound if
+// no such persona exists.
+func (r *Persona) Delete(ctx context.Context, id, accountID uuid.UUID) error {
+	tag, err := r.pool.Exec(ctx, `
+		DELETE FROM personas WHERE id = $1 AND account_id = $2
+	`, id, accountID)
+	if err != nil {
+		return fmt.Errorf("persona delete: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // RecoveryCode persists recovery codes.
 type RecoveryCode struct {
 	pool *pgxpool.Pool

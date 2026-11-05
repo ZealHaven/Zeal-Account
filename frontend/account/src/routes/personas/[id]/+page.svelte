@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../lib/api';
 	import FormField from '../../../lib/components/FormField.svelte';
@@ -22,6 +23,11 @@
 	let saveError = $state('');
 	let saved = $state(false);
 	let copied = $state(false);
+
+	let deleteOpen = $state(false);
+	let deleteInput = $state('');
+	let deleting = $state(false);
+	let deleteError = $state('');
 
 	let identityVerified = $state(false);
 	let verifyLoading = $state(false);
@@ -64,6 +70,20 @@
 			setTimeout(() => (copied = false), 2000);
 		} catch {
 			// ignore
+		}
+	}
+
+	async function deletePersona() {
+		if (!persona) return;
+		deleting = true;
+		deleteError = '';
+		try {
+			await api(`/api/personas/${persona.id}`, { method: 'DELETE' });
+			goto('/personas');
+		} catch (err) {
+			deleteError = err instanceof ApiError ? err.message : 'Failed to delete';
+		} finally {
+			deleting = false;
 		}
 	}
 
@@ -163,7 +183,11 @@
 		<p><a href="/personas">Back to personas</a></p>
 	{:else if persona}
 		<div class="page-head">
-			<h1>Edit persona</h1>
+			<h1>
+				<a href="/personas" class="crumb">Personas</a>
+				<span class="crumb-sep">/</span>
+				{persona.name}
+			</h1>
 			<a class="btn btn-ghost btn-sm" href="/personas">← Back</a>
 		</div>
 
@@ -244,6 +268,52 @@
 				{/if}
 			</div>
 		{/if}
+
+		<div class="card danger-zone" style="margin-top: 1rem">
+			<h2>Danger zone</h2>
+			<p class="muted" style="margin-bottom: 0.75rem">
+				Deleting a persona is permanent and cannot be undone.
+			</p>
+			<button
+				type="button"
+				class="btn btn-danger"
+				onclick={() => {
+					deleteOpen = true;
+					deleteInput = '';
+					deleteError = '';
+				}}
+			>
+				Delete persona
+			</button>
+		</div>
+	{/if}
+
+	{#if deleteOpen}
+		<button type="button" class="modal-backdrop" aria-label="Close" onclick={() => (deleteOpen = false)}></button>
+		<div class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+			<h2 id="delete-title">Delete persona</h2>
+			<p>
+				This will permanently delete <strong>{persona?.name}</strong>. Type the persona name to
+				confirm.
+			</p>
+			<FormField id="deleteConfirm" label="Persona name" bind:value={deleteInput} />
+			{#if deleteError}
+				<p class="error" role="alert">{deleteError}</p>
+			{/if}
+			<div class="btn-row">
+				<button
+					type="button"
+					class="btn btn-danger"
+					disabled={deleteInput !== persona?.name || deleting}
+					onclick={deletePersona}
+				>
+					{deleting ? 'Deleting…' : 'Delete'}
+				</button>
+				<button type="button" class="btn btn-ghost" onclick={() => (deleteOpen = false)}>
+					Cancel
+				</button>
+			</div>
+		</div>
 	{/if}
 </div>
 
@@ -278,5 +348,43 @@
 		font-size: 0.9rem;
 		margin: 0 0 0.75rem;
 		word-break: break-all;
+	}
+	.crumb {
+		color: var(--text-muted);
+		text-decoration: none;
+	}
+	.crumb:hover {
+		color: var(--primary);
+		text-decoration: none;
+	}
+	.crumb-sep {
+		color: var(--text-faint);
+		margin: 0 0.35rem;
+	}
+	.danger-zone {
+		border-color: var(--error);
+	}
+	.modal-backdrop {
+		position: fixed;
+		inset: 0;
+		background: rgb(0 0 0 / 0.5);
+		z-index: 60;
+		border: none;
+		padding: 0;
+		margin: 0;
+		cursor: pointer;
+	}
+	.modal {
+		position: fixed;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		width: min(28rem, 90vw);
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		padding: 1.25rem;
+		z-index: 61;
+		box-shadow: var(--shadow-lg);
 	}
 </style>

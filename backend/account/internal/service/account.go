@@ -301,6 +301,11 @@ func (s *Account) UpdatePersona(ctx context.Context, id, accountID uuid.UUID, na
 	return p, nil
 }
 
+// DeletePersona removes a persona owned by the account.
+func (s *Account) DeletePersona(ctx context.Context, id, accountID uuid.UUID) error {
+	return s.personas.Delete(ctx, id, accountID)
+}
+
 // identityExclusiveToOther reports whether the identity is VERIFIED by a
 // different account (pending claims don't block).
 func (s *Account) identityExclusiveToOther(ctx context.Context, identity string, accountID uuid.UUID) (bool, error) {

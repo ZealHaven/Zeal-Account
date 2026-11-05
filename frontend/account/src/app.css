@@ -335,6 +335,16 @@ button {
 	background: var(--primary-hover);
 }
 
+.btn-danger {
+	background: var(--error);
+	color: #fff;
+	box-shadow: var(--shadow-sm);
+}
+
+.btn-danger:not(:disabled):hover {
+	filter: brightness(1.05);
+}
+
 .btn-secondary {
 	background: var(--surface-2);
 	border-color: var(--border);

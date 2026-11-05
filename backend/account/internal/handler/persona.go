@@ -103,3 +103,21 @@ func (h *Persona) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, p)
 }
+
+// Delete DELETE /api/personas/{id}
+func (h *Persona) Delete(w http.ResponseWriter, r *http.Request) {
+	acctID, ok := h.resolve(w, r)
+	if !ok {
+		return
+	}
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+		return
+	}
+	if err := h.svc.DeletePersona(r.Context(), id, acctID); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -43,7 +43,11 @@
 
 <div class="narrow">
 	<div class="page-head">
-		<h1>New persona</h1>
+		<h1>
+			<a href="/personas" class="crumb">Personas</a>
+			<span class="crumb-sep">/</span>
+			New persona
+		</h1>
 	</div>
 
 	<div class="card">
@@ -74,3 +78,18 @@
 		</form>
 	</div>
 </div>
+
+<style>
+	.crumb {
+		color: var(--text-muted);
+		text-decoration: none;
+	}
+	.crumb:hover {
+		color: var(--primary);
+		text-decoration: none;
+	}
+	.crumb-sep {
+		color: var(--text-faint);
+		margin: 0 0.35rem;
+	}
+</style>

@@ -68,17 +68,9 @@
 	</section>
 
 	<div class="tiles">
-		<a class="tile" href="/personas">
-			<span class="tile-title">Personas</span>
-			<span class="tile-desc">Manage the identities products see</span>
-		</a>
 		<a class="tile" href="/settings">
 			<span class="tile-title">Settings</span>
 			<span class="tile-desc">Username, password, recovery codes</span>
-		</a>
-		<a class="tile" href="/notifications">
-			<span class="tile-title">Notifications</span>
-			<span class="tile-desc">Security &amp; identity alerts</span>
 		</a>
 	</div>
 {/if}
