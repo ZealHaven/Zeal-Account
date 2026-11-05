@@ -118,3 +118,17 @@ staging-logs service="accountd":
 fmt:
     cd {{backend_dir}} && gofmt -w .
     cd {{frontend_dir}} && npm run format
+
+# --- local access ------------------------------------------------------------
+# /etc/hosts entry so http://account.local resolves locally
+hosts:
+    @grep -q 'account.local' /etc/hosts || echo '127.0.0.1  account.local' | sudo tee -a /etc/hosts
+    @grep -n 'account.local' /etc/hosts
+
+# Install local nginx front door (account.local -> :8082) so the app is
+# reachable without a port: http://account.local
+nginx: hosts
+    sudo install -m 644 ops/nginx/account.conf /etc/nginx/sites-enabled/account.conf
+    sudo nginx -t
+    sudo systemctl reload nginx
+    @echo "OK: http://account.local"

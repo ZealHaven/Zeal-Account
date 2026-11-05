@@ -104,6 +104,17 @@ just seed
 just dev
 ```
 
+### Local access without a port
+
+```bash
+# once per machine: map account.local -> 127.0.0.1 and install the nginx front door
+just hosts
+just nginx
+# when using account.local, set the issuer to match the browser origin:
+#   OIDC_ISSUER=http://account.local   (in .env)
+# then open http://account.local
+```
+
 ## Documentation
 
 - [`docs/plans/1-mvp.md`](docs/plans/1-mvp.md) — full requirements, data
