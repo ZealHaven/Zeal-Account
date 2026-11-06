@@ -1,6 +1,6 @@
 # Zeal Account — MVP Plan
 
-**Status:** phases 0–5 implemented + integration-tested (2026-11-04); phase 5 staging rollout live at https://account.zealhaven.id; phase 6 (TOTP MFA) next
+**Status:** phases 0–5 + 7 implemented + integration-tested (2026-11-06); phase 5 staging rollout live at https://account.zealhaven.id; phase 6 (TOTP MFA) next
 **Goal:** Zeal Account becomes the single authentication layer for all Zeal
 products. Users register with username + password, manage personas, and use
 their account to sign in to any Zeal product via standard OIDC — with the
@@ -404,6 +404,20 @@ Vite; prod: built Node server) — same pattern as `~/Zeal/Monitor`.
 - **Done when:** an MFA-enabled account requires TOTP at login and at
   `/authorize`; backup-code recovery works; accounts without MFA are
   unaffected.
+
+### Phase 7 — Organizations ✅ (2026-11-06)
+- [x] Migrations: `organizations`, `organization_members`, `organization_id`
+      on `oauth_clients`.
+- [x] Account initiates an organization and is auto-assigned `superadmin`;
+      many-to-many membership (superadmin + member).
+- [x] Apps (OAuth/OIDC clients) are scoped to an organization and managed
+      by superadmins: create (confidential clients get a one-time secret),
+      update, disable, delete, regenerate secret.
+- [x] Portal UI: list/create organizations, members, apps & OIDC endpoints.
+- [x] Existing `connect`/`zeal-test` clients backfilled to the
+      `Zeal Haven` organization.
+- **Done when:** an account can create an organization, invite members, and
+  configure apps/OIDC clients under it; `just check` clean. ✅
 
 ## 8. Assumptions
 

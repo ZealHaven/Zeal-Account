@@ -1,0 +1,195 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { onMount } from 'svelte';
+	import { api, ApiError, redirectIfLoggedOut } from '../../../../lib/api';
+	import type { OrgApp, OrgAppsResponse, Organization } from '../../../../lib/types';
+
+	const orgId = $derived(page.params.id);
+
+	let loading = $state(true);
+	let error = $state('');
+	let orgName = $state('');
+	let apps = $state<OrgApp[]>([]);
+	let showCreate = $state(false);
+	let newId = $state('');
+	let newName = $state('');
+	let isPublic = $state(true);
+	let redirectUris = $state('');
+	let scopes = $state('openid,profile');
+	let creating = $state(false);
+	let createError = $state('');
+	let createdSecret = $state('');
+
+	onMount(load);
+
+	async function load() {
+		loading = true;
+		error = '';
+		try {
+			const orgRes = await api<{ organization: Organization }>(`/api/organizations/${orgId}`);
+			orgName = orgRes.organization.name;
+			const res = await api<OrgAppsResponse>(`/api/organizations/${orgId}/apps`);
+			apps = res.apps;
+		} catch (err) {
+			if (err instanceof ApiError && err.status === 401) {
+				redirectIfLoggedOut(err, `/organizations/${orgId}/apps`);
+				return;
+			}
+			error = err instanceof ApiError ? err.message : 'Failed to load';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function createApp(e: SubmitEvent) {
+		e.preventDefault();
+		createError = '';
+		createdSecret = '';
+		creating = true;
+		try {
+			const uris = redirectUris.split('\n').map((s) => s.trim()).filter(Boolean);
+			const sc = scopes.split(',').map((s) => s.trim()).filter(Boolean);
+			const res = await api<{ app: OrgApp; client_secret?: string }>(`/api/organizations/${orgId}/apps`, {
+				method: 'POST',
+				body: {
+					id: newId.trim() || undefined,
+					name: newName,
+					is_public: isPublic,
+					scopes: sc,
+					redirect_uris: uris
+				}
+			});
+			apps = [...apps, res.app];
+			if (res.client_secret) createdSecret = res.client_secret;
+			newId = '';
+			newName = '';
+			redirectUris = '';
+			showCreate = false;
+		} catch (err) {
+			createError = err instanceof ApiError ? err.message : 'Failed to create';
+		} finally {
+			creating = false;
+		}
+	}
+
+	async function disableApp(id: string) {
+		try {
+			await api(`/api/organizations/${orgId}/apps/${id}`, {
+				method: 'PATCH',
+				body: { status: 'disabled' }
+			});
+			apps = apps.map((a) => (a.id === id ? { ...a, status: 'disabled' } : a));
+		} catch (err) {
+			alert(err instanceof ApiError ? err.message : 'Failed');
+		}
+	}
+
+	async function deleteApp(id: string) {
+		if (!confirm('Delete this app?')) return;
+		try {
+			await api(`/api/organizations/${orgId}/apps/${id}`, { method: 'DELETE' });
+			apps = apps.filter((a) => a.id !== id);
+		} catch (err) {
+			alert(err instanceof ApiError ? err.message : 'Failed');
+		}
+	}
+
+	async function regenSecret(id: string) {
+		try {
+			const res = await api<{ client_secret: string }>(`/api/organizations/${orgId}/apps/${id}/secret`, {
+				method: 'POST'
+			});
+			createdSecret = res.client_secret;
+			alert('New secret generated. Copy it now — it will not be shown again.');
+		} catch (err) {
+			alert(err instanceof ApiError ? err.message : 'Failed');
+		}
+	}
+</script>
+
+<div class="page-head">
+	<h1>
+		<a href="/organizations" class="crumb">Organizations</a>
+		<span class="crumb-sep">/</span>
+		<a href={`/organizations/${orgId}`} class="crumb">{orgName || orgId}</a>
+		<span class="crumb-sep">/</span>
+		Apps
+	</h1>
+	<div class="head-actions">
+		<a class="btn" href={`/organizations/${orgId}`}>Back</a>
+		<button class="btn btn-primary" onclick={() => (showCreate = !showCreate)}>
+			{showCreate ? 'Cancel' : 'New app'}
+		</button>
+	</div>
+</div>
+
+{#if createdSecret}
+	<div class="card secret-card">
+		<p><strong>Client secret (copy now, shown once):</strong></p>
+		<code class="secret">{createdSecret}</code>
+	</div>
+{/if}
+
+{#if showCreate}
+	<div class="card create-card">
+		<form onsubmit={createApp}>
+			<div class="field"><label>App ID (optional)</label><input class="input" bind:value={newId} placeholder="auto-generated if empty" /></div>
+			<div class="field"><label>Name</label><input class="input" bind:value={newName} required /></div>
+			<div class="field"><label>Public (SPA, PKCE only)</label><input type="checkbox" bind:checked={isPublic} /></div>
+			<div class="field"><label>Redirect URIs (one per line)</label><textarea class="input" bind:value={redirectUris} rows="3" required></textarea></div>
+			<div class="field"><label>Scopes (comma separated)</label><input class="input" bind:value={scopes} /></div>
+			<button class="btn btn-primary" type="submit" disabled={creating}>{creating ? 'Creating…' : 'Create app'}</button>
+		</form>
+		{#if createError}
+			<p class="error">{createError}</p>
+		{/if}
+	</div>
+{/if}
+
+{#if loading}
+	<p class="muted">Loading…</p>
+{:else if error}
+	<p class="error">{error}</p>
+{:else if apps.length === 0}
+	<div class="empty"><p>No apps yet.</p></div>
+{:else}
+	<div class="stack">
+		{#each apps as a (a.id)}
+			<div class="card app-card">
+				<div class="app-main">
+					<span class="app-name">{a.name}</span>
+					<span class="app-id"><code>{a.id}</code></span>
+					<span class="app-meta">{a.is_public ? 'public' : 'confidential'} · {a.status} · {a.redirect_uris.length} redirect(s)</span>
+				</div>
+				<div class="app-actions">
+					{#if !a.is_public}
+						<button class="btn" onclick={() => regenSecret(a.id)}>Regenerate secret</button>
+					{/if}
+					{#if a.status === 'active'}
+						<button class="btn" onclick={() => disableApp(a.id)}>Disable</button>
+					{/if}
+					<button class="btn btn-danger" onclick={() => deleteApp(a.id)}>Delete</button>
+				</div>
+			</div>
+		{/each}
+	</div>
+{/if}
+
+<style>
+	.crumb { color: var(--text-muted); text-decoration: none; }
+	.crumb:hover { color: var(--primary); text-decoration: none; }
+	.crumb-sep { color: var(--text-faint); margin: 0 0.35rem; }
+	.head-actions { display: flex; gap: 0.5rem; }
+	.create-card { padding: 1rem; margin-bottom: 1rem; }
+	.field { margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
+	.field label { font-size: 0.85rem; color: var(--text-muted); }
+	.stack { display: flex; flex-direction: column; gap: 0.75rem; }
+	.app-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 1rem; }
+	.app-main { display: flex; flex-direction: column; gap: 0.15rem; }
+	.app-name { font-weight: 600; }
+	.app-id { font-size: 0.85rem; }
+	.app-meta { color: var(--text-muted); font-size: 0.8rem; }
+	.app-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+	.secret-card { padding: 1rem; margin-bottom: 1rem; background: var(--surface-2, #f5f5f5); }
+	.secret { display: block; word-break: break-all; margin-top: 0.5rem; }
+</style>

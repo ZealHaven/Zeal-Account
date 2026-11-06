@@ -11,9 +11,15 @@ BEGIN;
 -- Used by the OIDC integration tests (phase 3) and manual experiments
 -- against a local callback on :9999.
 
-INSERT INTO oauth_clients (id, name, scopes, is_public)
-VALUES ('zeal-test', 'Zeal Test App', '{openid,profile,email}', true)
+INSERT INTO oauth_clients (id, name, scopes, is_public, organization_id)
+VALUES ('zeal-test', 'Zeal Test App', '{openid,profile,email}', true,
+        '00000000-0000-0000-0000-000000000001')
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE oauth_clients
+SET organization_id = '00000000-0000-0000-0000-000000000001'
+WHERE id = 'zeal-test' AND organization_id IS NULL;
+
 
 INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
 VALUES ('zeal-test', 'http://127.0.0.1:9999/callback'),

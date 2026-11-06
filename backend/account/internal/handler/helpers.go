@@ -31,10 +31,26 @@ func writeError(w http.ResponseWriter, err error) {
 		errors.Is(err, service.ErrNoIdentity),
 		errors.Is(err, service.ErrAlreadyVerified),
 		errors.Is(err, repository.ErrOTPInvalid),
-		errors.Is(err, repository.ErrOTPExpired):
+		errors.Is(err, repository.ErrOTPExpired),
+		errors.Is(err, service.ErrInvalidOrgName),
+		errors.Is(err, service.ErrInvalidAppName),
+		errors.Is(err, service.ErrInvalidClientID):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	case errors.Is(err, service.ErrOrgConflict),
+		errors.Is(err, service.ErrAppConflict):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+	case errors.Is(err, service.ErrOrgNotFound),
+		errors.Is(err, service.ErrAppNotFound),
+		errors.Is(err, service.ErrMemberNotFound):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+	case errors.Is(err, service.ErrOrgForbidden):
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+	case errors.Is(err, service.ErrOrgNotSuperadmin):
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+	case errors.Is(err, service.ErrLastSuperadmin):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 	case errors.Is(err, repository.ErrConflict):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "username is already taken"})
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "already exists"})
 	case errors.Is(err, repository.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	default:

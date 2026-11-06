@@ -53,7 +53,10 @@ func New(d Deps) (http.Handler, error) {
 	recoveryRepo := repository.NewRecoveryCode(d.Pool)
 	claimRepo := repository.NewIdentityClaim(d.Pool)
 	notifyRepo := repository.NewNotification(d.Pool)
+	orgRepo := repository.NewOrganization(d.Pool)
+	clientRepo := repository.NewClient(d.Pool)
 	svc := service.NewAccount(accounts, personaRepo, recoveryRepo, claimRepo, notifyRepo)
+	orgSvc := service.NewOrganizationService(orgRepo, accounts, clientRepo)
 	sessions := session.New(d.RDB, d.Secure)
 	mail := mailer.New(d.SMTP, d.Log)
 
@@ -61,6 +64,7 @@ func New(d Deps) (http.Handler, error) {
 	personaH := handler.NewPersona(svc, sessions, d.Log)
 	identityH := handler.NewIdentity(svc, sessions, mail, d.Log)
 	notifyH := handler.NewNotify(notifyRepo, sessions, d.Log)
+	orgH := handler.NewOrganization(orgSvc, sessions, d.Log)
 	limiter := handler.NewRateLimiter(d.RDB)
 
 	// --- OIDC provider -------------------------------------------------------
@@ -117,6 +121,30 @@ func New(d Deps) (http.Handler, error) {
 		api.Post("/notifications/read-all", notifyH.MarkAllRead)
 
 		api.Post("/oidc/persona-select", oidcH.PersonaSelect)
+
+		// --- Organizations ---------------------------------------------------
+		api.Get("/organizations", orgH.ListOrgs)
+		api.Post("/organizations", orgH.CreateOrg)
+		api.Route("/organizations/{id}", func(org chi.Router) {
+			org.Get("/", orgH.GetOrg)
+			org.Patch("/", orgH.UpdateOrg)
+			org.Get("/members", orgH.ListMembers)
+			org.Post("/members", orgH.AddMember)
+			org.Route("/members/{accountId}", func(m chi.Router) {
+				m.Patch("/", orgH.UpdateMember)
+				m.Delete("/", orgH.RemoveMember)
+			})
+			org.Get("/apps", orgH.ListApps)
+			org.Post("/apps", orgH.CreateApp)
+			org.Route("/apps/{clientId}", func(a chi.Router) {
+				a.Get("/", orgH.GetApp)
+				a.Patch("/", orgH.UpdateApp)
+				a.Delete("/", orgH.DeleteApp)
+				a.Post("/secret", orgH.RegenerateSecret)
+			})
+			org.Post("/apps/assign", orgH.AssignClient)
+			org.Get("/oidc", orgH.OIDCInfo)
+		})
 	})
 
 	// --- Frontend (everything else) ----------------------------------------

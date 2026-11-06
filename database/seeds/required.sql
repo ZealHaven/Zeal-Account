@@ -14,15 +14,27 @@ BEGIN;
 -- only in Connect's .env; never commit it. Redirect URIs are matched
 -- exactly by fosite (dev + prod).
 
-INSERT INTO oauth_clients (id, secret_hash, name, scopes, is_public)
+-- Organization that owns the first-party app configuration (fixed id so
+-- seeds stay idempotent even if other "Zeal Haven" orgs exist).
+INSERT INTO organizations (id, name)
+VALUES ('00000000-0000-0000-0000-000000000001', 'Zeal Haven')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO oauth_clients (id, secret_hash, name, scopes, is_public, organization_id)
 VALUES (
     'connect',
     '$2a$12$YiH10WxQ2G0i0vKxZjyjvOfTMNIdCh0o2H2NHIPw50IO0Zq/GbAse',
     'Zeal Connect',
     '{openid,profile}',
-    false
+    false,
+    '00000000-0000-0000-0000-000000000001'
 )
 ON CONFLICT (id) DO NOTHING;
+
+-- Backfill organization_id for pre-existing rows.
+UPDATE oauth_clients
+SET organization_id = '00000000-0000-0000-0000-000000000001'
+WHERE id = 'connect' AND organization_id IS NULL;
 
 INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
 VALUES ('connect', 'http://localhost:8190/auth/callback'),
