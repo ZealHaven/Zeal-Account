@@ -127,14 +127,16 @@ p {
 	margin: 0 0 1rem;
 }
 
-a {
-	color: var(--link);
-	text-decoration: none;
-	transition: color var(--speed) ease;
-}
+@layer base {
+	a {
+		color: var(--link);
+		text-decoration: none;
+		transition: color var(--speed) ease;
+	}
 
-a:hover {
-	text-decoration: underline;
+	a:hover {
+		text-decoration: underline;
+	}
 }
 
 code {
