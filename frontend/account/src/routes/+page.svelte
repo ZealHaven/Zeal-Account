@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar } from '@zeal/design-system';
+	import { Avatar, LinkButton } from '@zeal-haven/design-system';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../lib/api';
 	import type { MeResponse } from '../lib/types';
@@ -42,13 +42,13 @@
 	<section class="card" style="margin-bottom: 1rem">
 		<div class="section-head">
 			<h2 style="margin: 0">Your personas</h2>
-			<a class="btn btn-secondary btn-sm" href="/personas/new">New persona</a>
+			<LinkButton variant="secondary" size="sm" href="/personas/new">New persona</LinkButton>
 		</div>
 
 		{#if data.personas.length === 0}
 			<div class="empty">
 				<p>No personas yet — a persona is the identity products see.</p>
-				<a class="btn btn-primary" href="/onboarding">Create your first persona</a>
+				<LinkButton variant="primary" href="/onboarding">Create your first persona</LinkButton>
 			</div>
 		{:else}
 			<div class="prow-list">

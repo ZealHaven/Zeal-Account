@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar } from '@zeal/design-system';
+	import { Avatar } from '@zeal-haven/design-system';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
 	import type { PersonasResponse, Persona } from '../../lib/types';

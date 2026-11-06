@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../lib/api';
-	import { FormField, Button, Modal } from '@zeal/design-system';
+	import { FormField, Button, LinkButton, Modal } from '@zeal-haven/design-system';
 	import type { Persona, PersonasResponse } from '../../../lib/types';
 
 	let id = $derived(page.params.id);
@@ -188,16 +188,16 @@
 				<span class="crumb-sep">/</span>
 				{persona.name}
 			</h1>
-			<a class="btn btn-ghost btn-sm" href="/personas">← Back</a>
+			<LinkButton variant="ghost" size="sm" href="/personas">← Back</LinkButton>
 		</div>
 
 		<div class="card id-block">
 			<span class="id-label">Persona ID</span>
 			<div class="id-row">
 				<code class="id mono">{persona.id}</code>
-				<button type="button" class="btn btn-secondary btn-sm" onclick={copyId}>
+				<Button type="button" variant="secondary" size="sm" onclick={copyId}>
 					{copied ? 'Copied!' : 'Copy'}
-				</button>
+				</Button>
 			</div>
 			<p class="hint" style="margin: 0.5rem 0 0">
 				This is the identity products see. Read-only.
@@ -222,9 +222,9 @@
 					<p class="success">Saved</p>
 				{/if}
 				<div class="btn-row">
-					<button type="submit" class="btn btn-primary" disabled={saving}>
-						{saving ? 'Saving…' : 'Save changes'}
-					</button>
+					<Button type="submit" variant="primary" disabled={saving}>
+								{saving ? 'Saving…' : 'Save changes'}
+							</Button>
 				</div>
 			</form>
 		</div>
@@ -249,21 +249,21 @@
 						<p class="error" role="alert">{verifyError}</p>
 					{/if}
 					<div class="btn-row">
-						<button type="button" class="btn btn-primary" disabled={confirming} onclick={confirmCode}>
-							{confirming ? 'Confirming…' : 'Confirm'}
-						</button>
-						<button type="button" class="btn btn-ghost" disabled={verifyLoading} onclick={requestVerify}>
-							{verifyLoading ? 'Sending…' : 'Resend code'}
-						</button>
+						<Button type="button" variant="primary" disabled={confirming} onclick={confirmCode}>
+								{confirming ? 'Confirming…' : 'Confirm'}
+							</Button>
+						<Button type="button" variant="ghost" disabled={verifyLoading} onclick={requestVerify}>
+								{verifyLoading ? 'Sending…' : 'Resend code'}
+							</Button>
 					</div>
 				{:else}
 					{#if verifyError}
 						<p class="error" role="alert">{verifyError}</p>
 					{/if}
 					<div class="btn-row">
-						<button type="button" class="btn btn-primary" disabled={verifyLoading} onclick={requestVerify}>
-							{verifyLoading ? 'Sending…' : 'Verify identity'}
-						</button>
+						<Button type="button" variant="primary" disabled={verifyLoading} onclick={requestVerify}>
+								{verifyLoading ? 'Sending…' : 'Verify identity'}
+							</Button>
 					</div>
 				{/if}
 			</div>
@@ -274,9 +274,8 @@
 			<p class="muted" style="margin-bottom: 0.75rem">
 				Deleting a persona is permanent and cannot be undone.
 			</p>
-			<button
-				type="button"
-				class="btn btn-danger"
+			<Button
+				variant="danger"
 				onclick={() => {
 					deleteOpen = true;
 					deleteInput = '';
@@ -284,7 +283,7 @@
 				}}
 			>
 				Delete persona
-			</button>
+			</Button>
 		</div>
 	{/if}
 

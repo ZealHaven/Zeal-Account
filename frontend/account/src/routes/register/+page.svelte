@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '../../lib/api';
-	import { FormField, Button } from '@zeal/design-system';
+	import { FormField, Button } from '@zeal-haven/design-system';
 	import RecoveryCodes from '../../lib/components/RecoveryCodes.svelte';
 	import type { RegisterResponse } from '../../lib/types';
 

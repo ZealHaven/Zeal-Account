@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '../../../lib/api';
-	import FormField from '../../../lib/components/FormField.svelte';
+	import { FormField, Button, LinkButton } from '@zeal-haven/design-system';
 
 	let name = $state('');
 
@@ -51,10 +51,10 @@
 				<p class="error" role="alert">{serverError}</p>
 			{/if}
 			<div class="btn-row">
-				<button type="submit" class="btn btn-primary" disabled={submitting}>
+				<Button type="submit" variant="primary" disabled={submitting}>
 					{submitting ? 'Creating…' : 'Create organization'}
-				</button>
-				<a class="btn btn-ghost" href="/organizations">Cancel</a>
+				</Button>
+				<LinkButton variant="ghost" href="/organizations">Cancel</LinkButton>
 			</div>
 		</form>
 	</div>

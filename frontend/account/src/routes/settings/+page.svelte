@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
-	import { FormField, Button } from '@zeal/design-system';
+	import { FormField, Button } from '@zeal-haven/design-system';
 	import RecoveryCodes from '../../lib/components/RecoveryCodes.svelte';
 	import type { MeResponse } from '../../lib/types';
 

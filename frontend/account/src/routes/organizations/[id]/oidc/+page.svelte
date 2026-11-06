@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { LinkButton } from '@zeal-haven/design-system';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../../lib/api';
@@ -40,7 +41,7 @@
 		<span class="crumb-sep">/</span>
 		OIDC
 	</h1>
-	<a class="btn" href={`/organizations/${orgId}`}>Back</a>
+	<LinkButton variant="secondary" href={`/organizations/${orgId}`}>Back</LinkButton>
 </div>
 
 {#if loading}

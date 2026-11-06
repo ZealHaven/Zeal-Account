@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '../../../../../lib/api';
-	import FormField from '../../../../../lib/components/FormField.svelte';
+	import { FormField, Button, LinkButton } from '@zeal-haven/design-system';
 	import type { Organization } from '../../../../../lib/types';
 
 	const orgId = $derived(page.params.id);
@@ -82,10 +82,10 @@
 				<p class="error" role="alert">{serverError}</p>
 			{/if}
 			<div class="btn-row">
-				<button type="submit" class="btn btn-primary" disabled={submitting}>
+				<Button type="submit" variant="primary" disabled={submitting}>
 					{submitting ? 'Adding…' : 'Add member'}
-				</button>
-				<a class="btn btn-ghost" href={`/organizations/${orgId}/members`}>Cancel</a>
+				</Button>
+				<LinkButton variant="ghost" href={`/organizations/${orgId}/members`}>Cancel</LinkButton>
 			</div>
 		</form>
 	</div>

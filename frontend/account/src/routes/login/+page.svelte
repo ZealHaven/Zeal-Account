@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError } from '../../lib/api';
-	import { FormField, Button } from '@zeal/design-system';
+	import { FormField, Button } from '@zeal-haven/design-system';
 	import type { LoginResponse } from '../../lib/types';
 	import { clientIdFromNext, clientDisplayName } from '../../lib/clients';
 

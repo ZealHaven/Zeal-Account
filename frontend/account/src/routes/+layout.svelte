@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import '@zeal/design-system/styles.css';
+	import '@zeal-haven/design-system/styles.css';
 	import '../app.css';
 	import UserMenu from '../lib/components/UserMenu.svelte';
 	import NotificationBell from '../lib/components/NotificationBell.svelte';

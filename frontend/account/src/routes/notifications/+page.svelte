@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '@zeal/design-system';
+	import { Button } from '@zeal-haven/design-system';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
 	import type { Notification } from '../../lib/types';

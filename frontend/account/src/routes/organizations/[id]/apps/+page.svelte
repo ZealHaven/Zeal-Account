@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button, LinkButton } from '@zeal-haven/design-system';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../../lib/api';
@@ -154,10 +155,10 @@ async function deleteApp(id: string) {
 		Apps
 	</h1>
 	<div class="head-actions">
-		<a class="btn" href={`/organizations/${orgId}`}>Back</a>
-		<button class="btn btn-primary" onclick={() => (showCreate = !showCreate)}>
+		<LinkButton variant="secondary" href={`/organizations/${orgId}`}>Back</LinkButton>
+		<Button variant="primary" onclick={() => (showCreate = !showCreate)}>
 			{showCreate ? 'Cancel' : 'New app'}
-		</button>
+		</Button>
 	</div>
 </div>
 
@@ -176,7 +177,7 @@ async function deleteApp(id: string) {
 			<div class="field"><label>Public (SPA, PKCE only)</label><input type="checkbox" bind:checked={isPublic} /></div>
 			<div class="field"><label>Redirect URIs (one per line)</label><textarea class="input" bind:value={redirectUris} rows="3" required></textarea></div>
 			<div class="field"><label>Scopes (comma separated)</label><input class="input" bind:value={scopes} /></div>
-			<button class="btn btn-primary" type="submit" disabled={creating}>{creating ? 'Creating…' : 'Create app'}</button>
+			<Button variant="primary" type="submit" disabled={creating}>{creating ? 'Creating…' : 'Create app'}</Button>
 		</form>
 		{#if createError}
 			<p class="error">{createError}</p>
@@ -208,17 +209,17 @@ async function deleteApp(id: string) {
 				</div>
 				<div class="app-actions">
 					{#if editingId === a.id}
-						<button class="btn btn-primary" disabled={editSaving} onclick={() => saveEdit(a)}>{editSaving ? 'Saving…' : 'Save'}</button>
-						<button class="btn" onclick={cancelEdit}>Cancel</button>
+						<Button variant="primary" disabled={editSaving} onclick={() => saveEdit(a)}>{editSaving ? 'Saving…' : 'Save'}</Button>
+						<Button variant="secondary" onclick={cancelEdit}>Cancel</Button>
 					{:else}
-						<button class="btn" onclick={() => startEdit(a)}>Edit</button>
+						<Button variant="secondary" onclick={() => startEdit(a)}>Edit</Button>
 						{#if !a.is_public}
-							<button class="btn" onclick={() => regenSecret(a.id)}>Regenerate secret</button>
+							<Button variant="secondary" onclick={() => regenSecret(a.id)}>Regenerate secret</Button>
 						{/if}
 						{#if a.status === 'active'}
-							<button class="btn" onclick={() => disableApp(a.id)}>Disable</button>
+							<Button variant="secondary" onclick={() => disableApp(a.id)}>Disable</Button>
 						{/if}
-						<button class="btn btn-danger" onclick={() => deleteApp(a.id)}>Delete</button>
+						<Button variant="danger" onclick={() => deleteApp(a.id)}>Delete</Button>
 					{/if}
 				</div>
 			</div>

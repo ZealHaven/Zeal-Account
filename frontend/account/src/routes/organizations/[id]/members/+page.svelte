@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar } from '@zeal/design-system';
+	import { Avatar, Button, LinkButton } from '@zeal-haven/design-system';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../../lib/api';
@@ -68,7 +68,7 @@
 		<span class="crumb-sep">/</span>
 		Members
 	</h1>
-	<a class="btn btn-primary" href={`/organizations/${orgId}/members/new`}>Add member</a>
+	<LinkButton variant="primary" href={`/organizations/${orgId}/members/new`}>Add member</LinkButton>
 </div>
 
 {#if loading}
@@ -78,7 +78,7 @@
 {:else if members.length === 0}
 	<div class="empty">
 		<p>No members yet.</p>
-		<a class="btn btn-primary" href={`/organizations/${orgId}/members/new`}>Add your first member</a>
+		<LinkButton variant="primary" href={`/organizations/${orgId}/members/new`}>Add your first member</LinkButton>
 	</div>
 {:else}
 	<div class="stack">
@@ -94,7 +94,7 @@
 						<option value="member">member</option>
 						<option value="superadmin">superadmin</option>
 					</select>
-					<button class="btn btn-danger" onclick={() => removeMember(m.account_id)}>Remove</button>
+					<Button variant="danger" onclick={() => removeMember(m.account_id)}>Remove</Button>
 				</div>
 			</div>
 		{/each}

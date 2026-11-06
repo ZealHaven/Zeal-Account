@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar } from '@zeal/design-system';
+	import { Avatar, LinkButton } from '@zeal-haven/design-system';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
 	import type { OrganizationsResponse, Organization } from '../../lib/types';
@@ -34,7 +34,7 @@
 
 <div class="page-head">
 	<h1>Organizations</h1>
-	<a class="btn btn-primary" href="/organizations/new">New organization</a>
+	<LinkButton variant="primary" href="/organizations/new">New organization</LinkButton>
 </div>
 
 {#if loading}
@@ -44,7 +44,7 @@
 {:else if orgs.length === 0}
 	<div class="empty">
 		<p>No organizations yet — create one to configure apps and OIDC.</p>
-		<a class="btn btn-primary" href="/organizations/new">Create your first organization</a>
+		<LinkButton variant="primary" href="/organizations/new">Create your first organization</LinkButton>
 	</div>
 {:else}
 	<div class="stack">
