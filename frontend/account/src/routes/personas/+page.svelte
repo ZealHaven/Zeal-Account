@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Avatar } from '@zeal/design-system';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
 	import type { PersonasResponse, Persona } from '../../lib/types';
@@ -53,7 +54,7 @@
 	<div class="stack">
 		{#each personas as p (p.id)}
 			<a class="card card-hover pcard" href={`/personas/${p.id}`}>
-				<span class="avatar">{initial(p.name)}</span>
+				<Avatar name={p.name} />
 				<span class="pcard-main">
 					<span class="pcard-name">{p.name}</span>
 					<span class="pcard-identity">{p.identity ?? 'no identity'}</span>

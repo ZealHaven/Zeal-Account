@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Avatar } from '@zeal/design-system';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
 	import type { OrganizationsResponse, Organization } from '../../lib/types';
@@ -49,7 +50,7 @@
 	<div class="stack">
 		{#each orgs as o (o.id)}
 			<a class="card card-hover org-card" href={`/organizations/${o.id}`}>
-				<span class="avatar">{initial(o.name)}</span>
+				<Avatar name={o.name} />
 				<span class="org-main">
 					<span class="org-name">{o.name}</span>
 					<span class="org-meta">Created {new Date(o.created_at).toLocaleDateString()}</span>

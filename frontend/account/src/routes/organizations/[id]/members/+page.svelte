@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Avatar } from '@zeal/design-system';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../../lib/api';
@@ -83,7 +84,7 @@
 	<div class="stack">
 		{#each members as m (m.account_id)}
 			<div class="card member-card">
-				<span class="avatar">{initial(m.username ?? m.account_id)}</span>
+				<Avatar name={m.username ?? m.account_id} />
 				<span class="member-main">
 					<span class="member-name">{m.username ?? m.account_id}</span>
 					<span class="member-meta">{m.role}</span>

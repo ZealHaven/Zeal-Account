@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Avatar } from '@zeal/design-system';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../lib/api';
 	import type { MeResponse } from '../lib/types';
@@ -53,7 +54,7 @@
 			<div class="prow-list">
 				{#each data.personas as p (p.id)}
 					<a class="prow" href={`/personas/${p.id}`}>
-						<span class="avatar">{initial(p.name)}</span>
+						<Avatar name={p.name} />
 						<span class="prow-main">
 							<span class="prow-name">{p.name}</span>
 							{#if p.identity}

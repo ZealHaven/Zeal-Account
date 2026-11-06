@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../lib/api';
-	import FormField from '../../../lib/components/FormField.svelte';
+	import { FormField, Button, Modal } from '@zeal/design-system';
 	import type { Persona, PersonasResponse } from '../../../lib/types';
 
 	let id = $derived(page.params.id);
@@ -288,33 +288,28 @@
 		</div>
 	{/if}
 
-	{#if deleteOpen}
-		<button type="button" class="modal-backdrop" aria-label="Close" onclick={() => (deleteOpen = false)}></button>
-		<div class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-title">
-			<h2 id="delete-title">Delete persona</h2>
-			<p>
-				This will permanently delete <strong>{persona?.name}</strong>. Type the persona name to
-				confirm.
-			</p>
-			<FormField id="deleteConfirm" label="Persona name" bind:value={deleteInput} />
-			{#if deleteError}
-				<p class="error" role="alert">{deleteError}</p>
-			{/if}
-			<div class="btn-row">
-				<button
-					type="button"
-					class="btn btn-danger"
+	<Modal open={deleteOpen} title="Delete persona" onclose={() => (deleteOpen = false)}>
+		<p>
+			This will permanently delete <strong>{persona?.name}</strong>. Type the persona name to
+			confirm.
+		</p>
+		<FormField id="deleteConfirm" label="Persona name" bind:value={deleteInput} />
+		{#if deleteError}
+			<p class="error" role="alert">{deleteError}</p>
+		{/if}
+		{#snippet footer()}
+			<div class="flex items-center gap-2 justify-end">
+				<Button
+					variant="danger"
 					disabled={deleteInput !== persona?.name || deleting}
 					onclick={deletePersona}
 				>
 					{deleting ? 'Deleting…' : 'Delete'}
-				</button>
-				<button type="button" class="btn btn-ghost" onclick={() => (deleteOpen = false)}>
-					Cancel
-				</button>
+				</Button>
+				<Button variant="ghost" onclick={() => (deleteOpen = false)}>Cancel</Button>
 			</div>
-		</div>
-	{/if}
+		{/snippet}
+	</Modal>
 </div>
 
 <style>
