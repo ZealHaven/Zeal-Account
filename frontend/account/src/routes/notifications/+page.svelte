@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '@zeal/design-system';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
 	import type { Notification } from '../../lib/types';
@@ -64,14 +65,14 @@
 
 <div class="page-head">
 	<h1>Notifications</h1>
-	<button
+	<Button
 		type="button"
-		class="btn btn-secondary"
+		variant="secondary"
 		disabled={markingAll || unread.length === 0}
 		onclick={markAll}
 	>
 		{markingAll ? 'Marking…' : 'Mark all read'}
-	</button>
+	</Button>
 </div>
 
 {#if loading}

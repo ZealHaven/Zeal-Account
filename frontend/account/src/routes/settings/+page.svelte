@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
-	import FormField from '../../lib/components/FormField.svelte';
+	import { FormField, Button } from '@zeal/design-system';
 	import RecoveryCodes from '../../lib/components/RecoveryCodes.svelte';
 	import type { MeResponse } from '../../lib/types';
 
@@ -163,9 +163,9 @@
 						<p class="success">{usernameSuccess}</p>
 					{/if}
 					<div class="btn-row" style="margin-top: 0">
-						<button type="submit" class="btn btn-primary" disabled={usernameSaving}>
-							{usernameSaving ? 'Saving…' : 'Update username'}
-						</button>
+						<Button type="submit" variant="primary" disabled={usernameSaving}>
+										{usernameSaving ? 'Saving…' : 'Update username'}
+									</Button>
 					</div>
 				</form>
 			</section>
@@ -204,9 +204,9 @@
 						<p class="success">{passwordSuccess}</p>
 					{/if}
 					<div class="btn-row" style="margin-top: 0">
-						<button type="submit" class="btn btn-primary" disabled={passwordSaving}>
-							{passwordSaving ? 'Saving…' : 'Update password'}
-						</button>
+						<Button type="submit" variant="primary" disabled={passwordSaving}>
+										{passwordSaving ? 'Saving…' : 'Update password'}
+									</Button>
 					</div>
 				</form>
 			</section>
@@ -221,9 +221,9 @@
 					<RecoveryCodes codes={regenCodes} bind:acknowledged={regenAcknowledged} />
 				{:else}
 					<div class="btn-row" style="margin-top: 0">
-						<button type="button" class="btn btn-primary" disabled={regenLoading} onclick={regenerate}>
-							{regenLoading ? 'Regenerating…' : 'Regenerate recovery codes'}
-						</button>
+						<Button type="button" variant="primary" disabled={regenLoading} onclick={regenerate}>
+									{regenLoading ? 'Regenerating…' : 'Regenerate recovery codes'}
+								</Button>
 					</div>
 				{/if}
 			</section>
