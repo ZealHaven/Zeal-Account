@@ -21,6 +21,7 @@ type OIDC struct {
 	provider fosite.OAuth2Provider
 	keys     *oidc.KeyService
 	personas *repository.Persona
+	clients  *repository.Client
 	sessions *session.Store
 	svc      *service.Account
 	defaults *oidc.PersonaDefault
@@ -33,6 +34,7 @@ func NewOIDC(
 	provider fosite.OAuth2Provider,
 	keys *oidc.KeyService,
 	personas *repository.Persona,
+	clients *repository.Client,
 	sessions *session.Store,
 	svc *service.Account,
 	defaults *oidc.PersonaDefault,
@@ -43,6 +45,7 @@ func NewOIDC(
 		provider: provider,
 		keys:     keys,
 		personas: personas,
+		clients:  clients,
 		sessions: sessions,
 		svc:      svc,
 		defaults: defaults,
@@ -65,10 +68,19 @@ func (h *OIDC) Authorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	clientID := areq.GetClient().GetID()
+	// Prefer the app's configured name (editable in Org > Apps) for UI copy;
+	// fall back to the client id when no row / no name.
+	clientName := clientID
+	if app, gerr := h.clients.Get(ctx, clientID); gerr == nil && app.Name != "" {
+		clientName = app.Name
+	}
+
 	// Login session required.
 	acctID, err := h.sessions.Account(ctx, r)
 	if err != nil {
-		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
+		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI())+
+			"&client_name="+url.QueryEscape(clientName), http.StatusFound)
 		return
 	}
 	acct, err := h.svc.Get(ctx, acctID)
@@ -86,11 +98,11 @@ func (h *OIDC) Authorize(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(personas) == 0 {
 		// Onboarding is mandatory before SSO works.
-		http.Redirect(w, r, "/onboarding", http.StatusFound)
+		next := "/authorize?" + r.URL.RawQuery
+		http.Redirect(w, r, "/onboarding?next="+url.QueryEscape(next)+
+			"&client_name="+url.QueryEscape(clientName), http.StatusFound)
 		return
 	}
-
-	clientID := areq.GetClient().GetID()
 
 	// Persona selection: prompt=select_account forces the picker; a saved
 	// default (first pick per client) skips it.
@@ -114,7 +126,8 @@ func (h *OIDC) Authorize(w http.ResponseWriter, r *http.Request) {
 		// No default (or forced): pick. The picker POSTs the choice to
 		// /api/oidc/persona-select and redirects back to this URL.
 		next := "/authorize?" + r.URL.RawQuery
-		http.Redirect(w, r, "/persona/select?next="+url.QueryEscape(next), http.StatusFound)
+		http.Redirect(w, r, "/persona/select?next="+url.QueryEscape(next)+
+			"&client_name="+url.QueryEscape(clientName), http.StatusFound)
 		return
 	}
 

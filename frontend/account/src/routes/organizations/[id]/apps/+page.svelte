@@ -19,6 +19,10 @@
 	let creating = $state(false);
 	let createError = $state('');
 	let createdSecret = $state('');
+let editingId = $state<string | null>(null);
+let editName = $state('');
+let editError = $state('');
+let editSaving = $state(false);
 
 	onMount(load);
 
@@ -84,7 +88,41 @@
 		}
 	}
 
-	async function deleteApp(id: string) {
+	function startEdit(a: OrgApp) {
+	editingId = a.id;
+	editName = a.name;
+	editError = '';
+}
+
+function cancelEdit() {
+	editingId = null;
+	editName = '';
+	editError = '';
+}
+
+async function saveEdit(a: OrgApp) {
+	editError = '';
+	editSaving = true;
+	try {
+		const res = await api<{ app: OrgApp }>(`/api/organizations/${orgId}/apps/${a.id}`, {
+			method: 'PATCH',
+			body: {
+				name: editName,
+				status: a.status,
+				scopes: a.scopes,
+				redirect_uris: a.redirect_uris
+			}
+		});
+		apps = apps.map((x) => (x.id === a.id ? res.app : x));
+		cancelEdit();
+	} catch (err) {
+		editError = err instanceof ApiError ? err.message : 'Failed to save';
+	} finally {
+		editSaving = false;
+	}
+}
+
+async function deleteApp(id: string) {
 		if (!confirm('Delete this app?')) return;
 		try {
 			await api(`/api/organizations/${orgId}/apps/${id}`, { method: 'DELETE' });
@@ -157,18 +195,31 @@
 		{#each apps as a (a.id)}
 			<div class="card app-card">
 				<div class="app-main">
-					<span class="app-name">{a.name}</span>
+					{#if editingId === a.id}
+						<input class="input" bind:value={editName} />
+						{#if editError}
+							<p class="error" style="margin: 0.25rem 0 0">{editError}</p>
+						{/if}
+					{:else}
+						<span class="app-name">{a.name}</span>
+					{/if}
 					<span class="app-id"><code>{a.id}</code></span>
 					<span class="app-meta">{a.is_public ? 'public' : 'confidential'} · {a.status} · {a.redirect_uris.length} redirect(s)</span>
 				</div>
 				<div class="app-actions">
-					{#if !a.is_public}
-						<button class="btn" onclick={() => regenSecret(a.id)}>Regenerate secret</button>
+					{#if editingId === a.id}
+						<button class="btn btn-primary" disabled={editSaving} onclick={() => saveEdit(a)}>{editSaving ? 'Saving…' : 'Save'}</button>
+						<button class="btn" onclick={cancelEdit}>Cancel</button>
+					{:else}
+						<button class="btn" onclick={() => startEdit(a)}>Edit</button>
+						{#if !a.is_public}
+							<button class="btn" onclick={() => regenSecret(a.id)}>Regenerate secret</button>
+						{/if}
+						{#if a.status === 'active'}
+							<button class="btn" onclick={() => disableApp(a.id)}>Disable</button>
+						{/if}
+						<button class="btn btn-danger" onclick={() => deleteApp(a.id)}>Delete</button>
 					{/if}
-					{#if a.status === 'active'}
-						<button class="btn" onclick={() => disableApp(a.id)}>Disable</button>
-					{/if}
-					<button class="btn btn-danger" onclick={() => deleteApp(a.id)}>Delete</button>
 				</div>
 			</div>
 		{/each}

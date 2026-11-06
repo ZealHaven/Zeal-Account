@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api, ApiError } from '../../lib/api';
 	import FormField from '../../lib/components/FormField.svelte';
 
@@ -18,6 +19,15 @@
 		return Object.keys(e).length === 0;
 	}
 
+	function navigateAfterCreate(next: string | null) {
+		const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+		if (target.startsWith('/authorize')) {
+			window.location.assign(target);
+			return;
+		}
+		goto(target);
+	}
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		serverError = '';
@@ -32,7 +42,7 @@
 					description: description.trim() || undefined
 				}
 			});
-			goto('/');
+			navigateAfterCreate(page.url.searchParams.get('next'));
 		} catch (err) {
 			serverError = err instanceof ApiError ? err.message : 'Something went wrong';
 		} finally {

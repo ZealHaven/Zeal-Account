@@ -3,12 +3,15 @@
 	import { page } from '$app/state';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../lib/api';
 	import type { Persona, PersonasResponse } from '../../../lib/types';
+	import { clientIdFromNext, clientDisplayName } from '../../../lib/clients';
 
 	let loading = $state(true);
 	let invalid = $state(false);
 	let error = $state('');
 	let personas = $state<Persona[]>([]);
 	let clientId = $state('');
+	let clientNameParam = $derived(page.url.searchParams.get('client_name') ?? page.url.searchParams.get('client') ?? '');
+	let clientName = $derived(clientNameParam || clientDisplayName(clientId) || clientId);
 	let nextUrl = $state<string | null>(null);
 
 	let selectedId = $state<string | null>(null);
@@ -24,7 +27,21 @@
 		}
 	}
 
-	onMount(async () => {
+	async function loadPersonas() {
+		try {
+			const res = await api<PersonasResponse>('/api/personas');
+			personas = res.personas;
+			error = '';
+		} catch (err) {
+			if (err instanceof ApiError && err.status === 401) {
+				redirectIfLoggedOut(err, '/');
+				return;
+			}
+			error = err instanceof ApiError ? err.message : 'Failed to load';
+		}
+	}
+
+	onMount(() => {
 		const n = page.url.searchParams.get('next');
 		if (!n || !n.startsWith('/authorize?')) {
 			invalid = true;
@@ -34,18 +51,13 @@
 		nextUrl = n;
 		clientId = parseClientId(n);
 
-		try {
-			const res = await api<PersonasResponse>('/api/personas');
-			personas = res.personas;
-		} catch (err) {
-			if (err instanceof ApiError && err.status === 401) {
-				redirectIfLoggedOut(err, '/');
-				return;
-			}
-			error = err instanceof ApiError ? err.message : 'Failed to load';
-		} finally {
-			loading = false;
-		}
+		loadPersonas().finally(() => (loading = false));
+
+		const onFocus = () => {
+			if (!invalid && !loading) loadPersonas();
+		};
+		window.addEventListener('focus', onFocus);
+		return () => window.removeEventListener('focus', onFocus);
 	});
 
 	async function choose(persona: Persona) {
@@ -95,12 +107,12 @@
 			<p class="error" style="margin-top: 1rem">{error}</p>
 		{:else}
 			<h1>Choose a persona</h1>
-			<p class="sub">Sign in to <strong>{clientId}</strong> as…</p>
+			<p class="sub">Sign in to <strong>{clientName || clientId}</strong> as…</p>
 
 			{#if personas.length === 0}
 				<div class="empty">
 					<p>No personas yet.</p>
-					<a class="btn btn-primary" href="/onboarding">Create your first persona</a>
+					<a class="btn btn-primary" href="/personas/new" target="_blank" rel="noopener noreferrer">Create your first persona</a>
 				</div>
 			{:else}
 				<div class="list" role="list">
@@ -132,7 +144,7 @@
 					<p class="error" role="alert" style="margin-top: 1rem">{submitError}</p>
 				{/if}
 				<div class="auth-foot">
-					<a href="/personas">Manage personas</a>
+					<a href="/personas/new" target="_blank" rel="noopener noreferrer">Create new persona</a>
 				</div>
 			{/if}
 		{/if}

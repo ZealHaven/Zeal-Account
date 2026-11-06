@@ -13,7 +13,11 @@
 	// Session controls (bell, log out) are pointless on the auth pages
 	// themselves — you're signed out there by definition.
 	let hideSessionUi = $derived(
-		pathname === '/login' || pathname === '/register' || pathname === '/forgot-password'
+		pathname === '/login' ||
+		pathname === '/register' ||
+		pathname === '/forgot-password' ||
+		pathname === '/onboarding' ||
+		pathname === '/persona/select'
 	);
 
 	let sidebarOpen = $state(true);

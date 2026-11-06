@@ -4,12 +4,18 @@
 	import { api, ApiError } from '../../lib/api';
 	import FormField from '../../lib/components/FormField.svelte';
 	import type { LoginResponse } from '../../lib/types';
+	import { clientIdFromNext, clientDisplayName } from '../../lib/clients';
 
 	let username = $state('');
 	let password = $state('');
 	let errors = $state<{ username?: string; password?: string }>({});
 	let submitting = $state(false);
 	let serverError = $state('');
+
+	let oidcClientId = $derived(clientIdFromNext(page.url.searchParams.get('next')));
+	let clientNameParam = $derived(page.url.searchParams.get('client_name') ?? page.url.searchParams.get('client') ?? '');
+	let oidcClientName = $derived(clientNameParam || (oidcClientId ? clientDisplayName(oidcClientId) : '') || oidcClientId);
+	let isOidc = $derived(!!oidcClientId);
 
 	function validate(): boolean {
 		const e: { username?: string; password?: string } = {};
@@ -58,8 +64,13 @@
 
 <div class="auth">
 	<div class="auth-card">
-		<h1>Log in</h1>
-		<p class="sub">Sign in to your Zeal account.</p>
+		{#if isOidc}
+			<h1>Log in to {oidcClientName}</h1>
+			<p class="sub">Sign in with your Zeal account to continue to {oidcClientName}.</p>
+		{:else}
+			<h1>Log in</h1>
+			<p class="sub">Sign in to your Zeal account.</p>
+		{/if}
 		<form onsubmit={submit}>
 			<FormField
 				id="username"

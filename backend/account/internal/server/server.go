@@ -79,7 +79,7 @@ func New(d Deps) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	oidcH := handler.NewOIDC(provider, keys, personaRepo, sessions, svc,
+	oidcH := handler.NewOIDC(provider, keys, personaRepo, clientRepo, sessions, svc,
 		oidc.NewPersonaDefault(d.Pool), d.Issuer, d.Log)
 
 	// --- health --------------------------------------------------------------
