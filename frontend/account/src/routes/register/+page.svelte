@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '../../lib/api';
-	import FormField from '../../lib/components/FormField.svelte';
+	import { FormField, Button } from '@zeal/design-system';
 	import RecoveryCodes from '../../lib/components/RecoveryCodes.svelte';
 	import type { RegisterResponse } from '../../lib/types';
 
@@ -62,14 +62,15 @@
 			<p class="sub">Ten one-time codes — each resets your password once.</p>
 			<RecoveryCodes codes={recoveryCodes} bind:acknowledged />
 			<div class="btn-row">
-				<button
+				<Button
 					type="button"
-					class="btn btn-primary btn-block"
+					variant="primary"
+					class="w-full"
 					disabled={!acknowledged}
 					onclick={continueOnboarding}
 				>
 					Continue
-				</button>
+				</Button>
 			</div>
 		{:else}
 			<h1>Create account</h1>
@@ -101,9 +102,9 @@
 				{#if serverError}
 					<p class="error" role="alert">{serverError}</p>
 				{/if}
-				<button type="submit" class="btn btn-primary btn-block" disabled={submitting}>
+				<Button type="submit" variant="primary" class="w-full" disabled={submitting}>
 					{submitting ? 'Creating…' : 'Create account'}
-				</button>
+				</Button>
 			</form>
 			<div class="auth-foot">
 				<span>Already have an account? <a href="/login">Log in</a></span>

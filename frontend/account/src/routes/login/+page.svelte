@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError } from '../../lib/api';
-	import FormField from '../../lib/components/FormField.svelte';
+	import { FormField, Button } from '@zeal/design-system';
 	import type { LoginResponse } from '../../lib/types';
 	import { clientIdFromNext, clientDisplayName } from '../../lib/clients';
 
@@ -90,9 +90,9 @@
 			{#if serverError}
 				<p class="error" role="alert">{serverError}</p>
 			{/if}
-			<button type="submit" class="btn btn-primary btn-block" disabled={submitting}>
+			<Button type="submit" variant="primary" class="w-full" disabled={submitting}>
 				{submitting ? 'Signing in…' : 'Log in'}
-			</button>
+			</Button>
 		</form>
 		<div class="auth-foot">
 			<a href="/forgot-password">Forgot password?</a>

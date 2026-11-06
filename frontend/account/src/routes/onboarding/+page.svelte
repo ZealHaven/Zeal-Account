@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError } from '../../lib/api';
-	import FormField from '../../lib/components/FormField.svelte';
+	import { FormField, Button } from '@zeal/design-system';
 
 	let name = $state('');
 	let identity = $state('');
@@ -73,9 +73,9 @@
 			{#if serverError}
 				<p class="error" role="alert">{serverError}</p>
 			{/if}
-			<button type="submit" class="btn btn-primary btn-block" disabled={submitting}>
+			<Button type="submit" variant="primary" class="w-full" disabled={submitting}>
 				{submitting ? 'Creating…' : 'Create persona'}
-			</button>
+			</Button>
 		</form>
 	</div>
 </div>

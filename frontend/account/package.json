@@ -20,5 +20,7 @@
 		"typescript": "^6.0.3",
 		"vite": "^8.3.0"
 	},
-	"dependencies": {}
+	"dependencies": {
+		"@zeal/design-system": "file:/home/riadhi/Zeal/Design-System"
+	}
 }

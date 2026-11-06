@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { api, ApiError } from '../../lib/api';
-	import FormField from '../../lib/components/FormField.svelte';
+	import { FormField, Button } from '@zeal/design-system';
 
 	let step = $state(1);
 	let username = $state('');
@@ -92,9 +92,9 @@
 				{#if serverError}
 					<p class="error" role="alert">{serverError}</p>
 				{/if}
-				<button type="submit" class="btn btn-primary btn-block" disabled={submitting}>
+				<Button type="submit" variant="primary" class="w-full" disabled={submitting}>
 					{submitting ? 'Sending…' : 'Continue'}
-				</button>
+				</Button>
 			</form>
 			<div class="auth-foot">
 				<a href="/login">Back to login</a>
@@ -127,9 +127,9 @@
 				{#if serverError}
 					<p class="error" role="alert">{serverError}</p>
 				{/if}
-				<button type="submit" class="btn btn-primary btn-block" disabled={submitting}>
+				<Button type="submit" variant="primary" class="w-full" disabled={submitting}>
 					{submitting ? 'Resetting…' : 'Reset password'}
-				</button>
+				</Button>
 			</form>
 			<div class="auth-foot">
 				<a href="/login">Back to login</a>
