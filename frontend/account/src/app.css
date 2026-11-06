@@ -294,86 +294,6 @@ button {
 	margin-bottom: 1rem;
 }
 
-/* ---- buttons ------------------------------------------------------------- */
-
-.btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 0.5rem;
-	font-weight: 600;
-	font-size: 0.95rem;
-	line-height: 1.2;
-	padding: 0.65rem 1.15rem;
-	border: 1px solid transparent;
-	border-radius: var(--radius-sm);
-	cursor: pointer;
-	transition:
-		background-color var(--speed) ease,
-		border-color var(--speed) ease,
-		color var(--speed) ease,
-		box-shadow var(--speed) ease;
-	text-decoration: none;
-}
-
-.btn:hover {
-	text-decoration: none;
-}
-
-.btn:disabled {
-	opacity: 0.55;
-	cursor: not-allowed;
-}
-
-.btn-primary {
-	background: var(--primary);
-	color: var(--primary-text);
-	box-shadow: var(--shadow-sm);
-}
-
-.btn-primary:not(:disabled):hover {
-	background: var(--primary-hover);
-}
-
-.btn-danger {
-	background: var(--error);
-	color: #fff;
-	box-shadow: var(--shadow-sm);
-}
-
-.btn-danger:not(:disabled):hover {
-	filter: brightness(1.05);
-}
-
-.btn-secondary {
-	background: var(--surface-2);
-	border-color: var(--border);
-	color: var(--text);
-}
-
-.btn-secondary:not(:disabled):hover {
-	background: var(--surface-3);
-	border-color: var(--border-strong);
-}
-
-.btn-ghost {
-	background: transparent;
-	color: var(--link);
-	padding: 0.4rem 0.6rem;
-}
-
-.btn-ghost:not(:disabled):hover {
-	background: var(--primary-soft);
-}
-
-.btn-block {
-	width: 100%;
-}
-
-.btn-sm {
-	padding: 0.4rem 0.8rem;
-	font-size: 0.85rem;
-}
 
 .btn-row {
 	display: flex;
@@ -526,22 +446,6 @@ textarea {
 	font-family: var(--font-mono);
 }
 
-/* ---- persona avatar ------------------------------------------------------ */
-
-.avatar {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 2.4rem;
-	height: 2.4rem;
-	border-radius: 50%;
-	background: var(--primary-soft);
-	color: var(--link);
-	font-weight: 700;
-	font-size: 1.05rem;
-	flex-shrink: 0;
-	letter-spacing: -0.02em;
-}
 
 /* ---- notification items -------------------------------------------------- */
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Avatar, LinkButton } from '@zeal-haven/design-system';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../lib/api';
@@ -112,7 +113,7 @@
 			{#if personas.length === 0}
 				<div class="empty">
 					<p>No personas yet.</p>
-					<a class="btn btn-primary" href="/personas/new" target="_blank" rel="noopener noreferrer">Create your first persona</a>
+					<LinkButton variant="primary" href="/personas/new" target="_blank" rel="noopener noreferrer">Create your first persona</LinkButton>
 				</div>
 			{:else}
 				<div class="list" role="list">
@@ -124,7 +125,7 @@
 							disabled={submitting}
 							onclick={() => choose(p)}
 						>
-							<span class="avatar">{initial(p.name)}</span>
+							<Avatar name={p.name} />
 							<span class="picker-main">
 								<span class="picker-name">{p.name}</span>
 								<span class="picker-identity">{p.identity ?? 'no identity'}</span>
