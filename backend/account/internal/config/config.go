@@ -31,6 +31,11 @@ type Config struct {
 	// GlobalSecret is the 32-byte HMAC secret fosite uses to sign opaque
 	// tokens (authorize codes, access/refresh tokens).
 	GlobalSecret string
+	// RateLimitsEnabled controls whether the Redis-backed per-IP rate
+	// limiters (login, register, token, ...) are enforced. Defaults to
+	// true in production; disabled in local dev (COOKIE_SECURE=false) unless
+	// RATE_LIMIT_ENABLED is explicitly set, to keep testing unblocked.
+	RateLimitsEnabled bool
 }
 
 // SMTPConfig carries the outbound mail settings.
@@ -75,6 +80,13 @@ func Load() (Config, error) {
 	if cfg.GlobalSecret == "" {
 		// Dev-only fallback; production MUST set GLOBAL_SECRET (32+ bytes).
 		cfg.GlobalSecret = "dev-only-global-secret-change-me!!"
+	}
+	// Rate limits: explicit env wins; otherwise off in local dev (no TLS)
+	// so testing isn't blocked, on in production.
+	if v := os.Getenv("RATE_LIMIT_ENABLED"); v != "" {
+		cfg.RateLimitsEnabled = v == "true"
+	} else {
+		cfg.RateLimitsEnabled = cfg.CookieSecure
 	}
 	return cfg, nil
 }

@@ -12,10 +12,22 @@ that first integration.
 
 ## 1. Registering your client
 
-Clients are seeded **by SQL seed files** (dynamic registration is
-post-MVP; migrations are schema-only and never INSERT). Add your client
-to `database/seeds/required.sql` for master data the app needs, or
-`database/seeds/demo.sql` for test/demo-only clients:
+There are two ways to register a client:
+
+- **Portal UI (recommended for new products):** open your organization →
+  **Apps & OIDC** → **New app**. Pick public (SPA, PKCE only) or
+  confidential (server-side, gets a one-time secret shown at creation).
+  The portal then shows a copy-ready env block (issuer, client id, secret,
+  redirect URI, endpoints) you can paste into your product.
+- **SQL seed files (first-party / master data):** clients are also seeded
+  by SQL seed files (migrations are schema-only and never INSERT). Add your
+  client to `database/seeds/required.sql` for master data the app needs, or
+  `database/seeds/demo.sql` for test/demo-only clients. Use this for
+  clients that must exist before the portal is usable (e.g. `connect`):
+
+Dynamic registration via the portal requires you to be a **superadmin** of
+the organization. Either way, the resulting client is a standard OAuth
+client keyed by its `client_id` (also the token `aud`).
 
 ```sql
 INSERT INTO oauth_clients (id, secret_hash, name, scopes, is_public)

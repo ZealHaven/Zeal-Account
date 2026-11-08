@@ -11,6 +11,7 @@
 	let error = $state('');
 	let orgName = $state('');
 	let apps = $state<OrgApp[]>([]);
+	let info = $state<Record<string, string> | null>(null);
 	let showCreate = $state(false);
 	let newId = $state('');
 	let newName = $state('');
@@ -20,6 +21,8 @@
 	let creating = $state(false);
 	let createError = $state('');
 	let createdSecret = $state('');
+	let createdConfig = $state<{ appId: string; name: string; isPublic: boolean; redirectUri: string; secret?: string; issuer: string } | null>(null);
+	let copied = $state('');
 let editingId = $state<string | null>(null);
 let editName = $state('');
 let editError = $state('');
@@ -27,12 +30,40 @@ let editSaving = $state(false);
 
 	onMount(load);
 
+	async function copy(key: string, value: string) {
+		try {
+			await navigator.clipboard.writeText(value);
+			copied = key;
+			setTimeout(() => (copied = ''), 1500);
+		} catch {
+			/* ignore */
+		}
+	}
+
+	const createdSnippet = $derived(
+		createdConfig
+			? [
+					`OIDC_ISSUER=${createdConfig.issuer}`,
+					`OIDC_CLIENT_ID=${createdConfig.appId}`,
+					createdConfig.secret ? `OIDC_CLIENT_SECRET=${createdConfig.secret}` : '# public client: no secret (PKCE only)',
+					`OIDC_REDIRECT_URI=${createdConfig.redirectUri}`,
+					'',
+					'# Endpoints (see the "OIDC endpoints" tab for the full list):',
+					`# authorization: ${createdConfig.issuer}/authorize`,
+					`# token:        ${createdConfig.issuer}/token`,
+					`# userinfo:     ${createdConfig.issuer}/userinfo`,
+					`# jwks:        ${createdConfig.issuer}/.well-known/jwks.json`
+				].join('\n')
+			: ''
+	);
+
 	async function load() {
 		loading = true;
 		error = '';
 		try {
 			const orgRes = await api<{ organization: Organization }>(`/api/organizations/${orgId}`);
 			orgName = orgRes.organization.name;
+			info = await api<Record<string, string>>(`/api/organizations/${orgId}/oidc`).catch(() => null);
 			const res = await api<OrgAppsResponse>(`/api/organizations/${orgId}/apps`);
 			apps = res.apps;
 		} catch (err) {
@@ -66,6 +97,14 @@ let editSaving = $state(false);
 			});
 			apps = [...apps, res.app];
 			if (res.client_secret) createdSecret = res.client_secret;
+			createdConfig = {
+				appId: res.app.id,
+				name: res.app.name,
+				isPublic: res.app.is_public,
+				redirectUri: res.app.redirect_uris[0] ?? '',
+				secret: res.client_secret,
+				issuer: info?.issuer ?? ''
+			};
 			newId = '';
 			newName = '';
 			redirectUris = '';
@@ -169,6 +208,23 @@ async function deleteApp(id: string) {
 	</div>
 {/if}
 
+{#if createdConfig}
+	<div class="card config-card">
+		<div class="row-head">
+			<p><strong>Integration config for "{createdConfig.name}"</strong> — copy into your product's environment:</p>
+			<button class="copy" onclick={() => copy('config', createdSnippet)}>
+				{copied === 'config' ? 'Copied' : 'Copy all'}
+			</button>
+		</div>
+		<pre class="snippet">{createdSnippet}</pre>
+		<p class="muted small">
+			PKCE (S256) is mandatory. <code>sub</code> in issued tokens is the Persona ID — key your users on it.
+			See <code>docs/integration.md</code> for the full flow.
+		</p>
+		<button class="dismiss" onclick={() => (createdConfig = null)}>Dismiss</button>
+	</div>
+{/if}
+
 {#if showCreate}
 	<div class="card create-card">
 		<form onsubmit={createApp}>
@@ -244,4 +300,10 @@ async function deleteApp(id: string) {
 	.app-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 	.secret-card { padding: 1rem; margin-bottom: 1rem; background: var(--surface-2, #f5f5f5); }
 	.secret { display: block; word-break: break-all; margin-top: 0.5rem; }
+	.config-card { padding: 1rem; margin-bottom: 1rem; }
+	.row-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+	.copy { font-size: 0.75rem; padding: 0.15rem 0.5rem; cursor: pointer; }
+	.snippet { background: var(--surface-2, #f5f5f5); padding: 0.75rem; border-radius: 0.375rem; overflow-x: auto; font-size: 0.8rem; white-space: pre; margin: 0.5rem 0; }
+	.dismiss { font-size: 0.75rem; margin-top: 0.5rem; cursor: pointer; }
+	.muted.small { font-size: 0.8rem; color: var(--text-muted); }
 </style>

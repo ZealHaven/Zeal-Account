@@ -26,15 +26,16 @@ import (
 
 // Deps are the infrastructure handles the router needs.
 type Deps struct {
-	FrontendURL  string
-	Pool         *pgxpool.Pool
-	RDB          *redis.Client
-	Secure       bool
-	Issuer       string
-	KeyEncHex    string
-	GlobalSecret string
-	SMTP         mailer.Config
-	Log          *slog.Logger
+	FrontendURL        string
+	Pool               *pgxpool.Pool
+	RDB                *redis.Client
+	Secure             bool
+	Issuer             string
+	KeyEncHex          string
+	GlobalSecret       string
+	SMTP               mailer.Config
+	Log                *slog.Logger
+	RateLimitsEnabled  bool
 }
 
 // New builds the root handler. FrontendURL may be empty, in which case
@@ -65,7 +66,7 @@ func New(d Deps) (http.Handler, error) {
 	identityH := handler.NewIdentity(svc, sessions, mail, d.Log)
 	notifyH := handler.NewNotify(notifyRepo, sessions, d.Log)
 	orgH := handler.NewOrganization(orgSvc, sessions, d.Log)
-	limiter := handler.NewRateLimiter(d.RDB)
+	limiter := handler.NewRateLimiter(d.RDB, d.RateLimitsEnabled)
 
 	// --- OIDC provider -------------------------------------------------------
 	keys, err := oidc.NewKeyService(d.Pool, d.KeyEncHex)

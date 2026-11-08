@@ -15,16 +15,22 @@ import (
 // INCR+EXPIRE races only when the window expires between calls, which
 // errs on the side of allowing one extra request — acceptable here.
 type RateLimiter struct {
-	rdb *redis.Client
+	rdb     *redis.Client
+	enabled bool
 }
 
-// NewRateLimiter wires the middleware factory.
-func NewRateLimiter(rdb *redis.Client) *RateLimiter {
-	return &RateLimiter{rdb: rdb}
+// NewRateLimiter wires the middleware factory. When enabled is false the
+// returned limiter is a no-op (useful for local dev / testing).
+func NewRateLimiter(rdb *redis.Client, enabled bool) *RateLimiter {
+	return &RateLimiter{rdb: rdb, enabled: enabled}
 }
 
 // Protect returns middleware limiting `action` per client IP to n per window.
+// When rate limiting is disabled it returns a pass-through middleware.
 func (l *RateLimiter) Protect(action string, limit int, window time.Duration) func(http.Handler) http.Handler {
+	if !l.enabled {
+		return func(next http.Handler) http.Handler { return next }
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ip := clientIP(r)

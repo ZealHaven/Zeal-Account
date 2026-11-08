@@ -47,7 +47,7 @@
 	<nav class="subnav">
 		<a href={`/organizations/${org.id}/members`}>Members</a>
 		<a href={`/organizations/${org.id}/apps`}>Apps & OIDC</a>
-		<a href={`/organizations/${org.id}/oidc`}>OIDC endpoints</a>
+		<a href={`/organizations/${org.id}/oidc`}>OIDC provider reference</a>
 	</nav>
 	<div class="card">
 		<p class="muted">Organization ID: <code>{org.id}</code></p>

@@ -46,13 +46,14 @@ func main() {
 
 	// OIDC signing keys are bootstrapped by server.New (single wiring point).
 	handler, err := server.New(server.Deps{
-		FrontendURL:  cfg.FrontendURL,
-		Pool:         pool,
-		RDB:          rdb,
-		Secure:       cfg.CookieSecure,
-		Issuer:       cfg.Issuer,
-		KeyEncHex:    cfg.KeyEncHex,
-		GlobalSecret: cfg.GlobalSecret,
+		FrontendURL:       cfg.FrontendURL,
+		Pool:              pool,
+		RDB:               rdb,
+		Secure:            cfg.CookieSecure,
+		Issuer:            cfg.Issuer,
+		KeyEncHex:         cfg.KeyEncHex,
+		GlobalSecret:      cfg.GlobalSecret,
+		RateLimitsEnabled: cfg.RateLimitsEnabled,
 		SMTP: mailer.Config{
 			Host: cfg.SMTP.Host,
 			Port: cfg.SMTP.Port,
