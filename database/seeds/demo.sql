@@ -21,10 +21,10 @@ SET organization_id = '00000000-0000-0000-0000-000000000001'
 WHERE id = 'zeal-test' AND organization_id IS NULL;
 
 
+
 INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
 VALUES ('zeal-test', 'http://127.0.0.1:9999/callback'),
        ('zeal-test', 'http://localhost:9999/callback')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;
-
 
 COMMIT;

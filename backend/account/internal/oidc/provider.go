@@ -11,6 +11,8 @@ import (
 	"github.com/ory/fosite/handler/pkce"
 	"github.com/ory/fosite/token/hmac"
 	"github.com/ory/fosite/token/jwt"
+
+	"account/backend/account/internal/issuer"
 )
 
 // Lifespans for issued tokens.
@@ -21,13 +23,30 @@ const (
 	IDTokenLifespan      = time.Hour
 )
 
+// dynamicConfig wraps fosite.Config so the ID-token issuer can vary per
+// request host (local vs. public) instead of being fixed at boot.
+type dynamicConfig struct {
+	*fosite.Config
+	defaultIssuer string
+}
+
+func (c *dynamicConfig) GetIDTokenIssuer(ctx context.Context) string {
+	if iss := issuer.FromContext(ctx); iss != "" {
+		return iss
+	}
+	if c.defaultIssuer != "" {
+		return c.defaultIssuer
+	}
+	return c.Config.IDTokenIssuer
+}
+
 // NewProvider assembles fosite with the handlers this provider supports:
 // authorization code + PKCE (S256, mandatory) + OIDC ID tokens + refresh
 // rotation + revocation. Adapted from the verified Zeal/Auth wiring.
 func NewProvider(pool *pgxpool.Pool, keys *KeyService, issuer string, globalSecret []byte) (fosite.OAuth2Provider, error) {
 	store := NewStorage(pool)
 
-	config := &fosite.Config{
+	base := &fosite.Config{
 		AccessTokenLifespan:            AccessTokenLifespan,
 		RefreshTokenLifespan:           RefreshTokenLifespan,
 		AuthorizeCodeLifespan:          AuthCodeLifespan,
@@ -44,6 +63,8 @@ func NewProvider(pool *pgxpool.Pool, keys *KeyService, issuer string, globalSecr
 		TokenURL:                       issuer + "/token",
 		GlobalSecret:                   globalSecret, // HMAC key for opaque tokens
 	}
+
+	config := &dynamicConfig{Config: base, defaultIssuer: issuer}
 
 	hmacStrat := oauth2.NewHMACSHAStrategy(&hmac.HMACStrategy{Config: config}, config)
 

@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:18-alpine
+    restart: unless-stopped
     ports:
       # Loopback only — the DB is reached by local/dev processes, never
       # exposed raw on a network (staging runs this compose too).
@@ -19,6 +20,7 @@ services:
 
   redis:
     image: redis:8-alpine
+    restart: unless-stopped
     ports:
       - "127.0.0.1:6390:6379"
     healthcheck:

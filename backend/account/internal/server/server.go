@@ -17,6 +17,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"account/backend/account/internal/handler"
+	"account/backend/account/internal/issuer"
 	"account/backend/account/internal/mailer"
 	"account/backend/account/internal/oidc"
 	"account/backend/account/internal/repository"
@@ -46,6 +47,15 @@ func New(d Deps) (http.Handler, error) {
 	r.Use(middleware.RealIP)
 	r.Use(requestLogger(d.Log))
 	r.Use(middleware.Recoverer)
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			iss := issuer.ForRequest(r)
+			if iss == "" {
+				iss = d.Issuer
+			}
+			next.ServeHTTP(w, r.WithContext(issuer.WithIssuer(r.Context(), iss)))
+		})
+	})
 	r.Use(middleware.Timeout(30 * time.Second))
 
 	// --- domain wiring -------------------------------------------------------

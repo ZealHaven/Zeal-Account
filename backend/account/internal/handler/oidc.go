@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/ory/fosite"
 
+	"account/backend/account/internal/issuer"
 	"account/backend/account/internal/model"
 	"account/backend/account/internal/oidc"
 	"account/backend/account/internal/repository"
@@ -279,7 +280,10 @@ func (h *OIDC) Revoke(w http.ResponseWriter, r *http.Request) {
 
 // Discovery serves /.well-known/openid-configuration.
 func (h *OIDC) Discovery(w http.ResponseWriter, r *http.Request) {
-	iss := h.issuer
+	iss := issuer.ForRequest(r)
+	if iss == "" {
+		iss = h.issuer
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issuer":                                iss,
 		"authorization_endpoint":                iss + "/authorize",
