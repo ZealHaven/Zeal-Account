@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError } from '../../lib/api';
-	import { FormField, Button } from '@zeal-haven/design-system';
+	import { Form, FormField, Button } from '@zeal-haven/design-system';
 	import type { LoginResponse } from '../../lib/types';
 	import { clientIdFromNext, clientDisplayName } from '../../lib/clients';
 
@@ -71,7 +71,7 @@
 			<h1>Log in</h1>
 			<p class="sub">Sign in to your Zeal account.</p>
 		{/if}
-		<form onsubmit={submit}>
+		<Form onsubmit={submit}>
 			<FormField
 				id="username"
 				label="Username"
@@ -93,7 +93,7 @@
 			<Button type="submit" variant="primary" class="w-full" disabled={submitting}>
 				{submitting ? 'Signing in…' : 'Log in'}
 			</Button>
-		</form>
+		</Form>
 		<div class="auth-foot">
 			<a href="/forgot-password">Forgot password?</a>
 			<span>No account? <a href="/register">Register</a></span>

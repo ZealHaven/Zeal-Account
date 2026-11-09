@@ -335,6 +335,18 @@ form {
 	flex-direction: column;
 }
 
+/* design-system FormField has no outer spacing of its own; restore the
+   1rem rhythm between stacked fields/buttons that the old .field provided */
+form > div.flex.flex-col {
+	margin-bottom: 1rem;
+}
+
+/* Forms rendered by the design-system Form component own their rhythm via
+   gap; don't double up with the margin above. */
+form.ds-form > div.flex.flex-col {
+	margin-bottom: 0;
+}
+
 .field {
 	display: flex;
 	flex-direction: column;
