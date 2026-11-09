@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '../../lib/api';
 	import { FormField, Button } from '@zeal-haven/design-system';
-	import RecoveryCodes from '../../lib/components/RecoveryCodes.svelte';
+	import { RecoveryCodes } from '@zeal-haven/design-system';
 	import type { RegisterResponse } from '../../lib/types';
 
 	let username = $state('');

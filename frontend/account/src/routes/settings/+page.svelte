@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
 	import { FormField, Button } from '@zeal-haven/design-system';
-	import RecoveryCodes from '../../lib/components/RecoveryCodes.svelte';
+	import { RecoveryCodes } from '@zeal-haven/design-system';
 	import type { MeResponse } from '../../lib/types';
 
 	let loading = $state(true);

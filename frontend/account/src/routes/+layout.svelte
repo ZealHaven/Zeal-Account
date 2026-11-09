@@ -3,10 +3,10 @@
 	import { onMount } from 'svelte';
 	import '@zeal-haven/design-system/styles.css';
 	import '../app.css';
-	import UserMenu from '../lib/components/UserMenu.svelte';
+	import { api } from '../lib/api';
 	import NotificationBell from '../lib/components/NotificationBell.svelte';
-	import ThemeToggle from '../lib/components/ThemeToggle.svelte';
-	import Sidebar from '../lib/components/Sidebar.svelte';
+	import { ThemeToggle, Sidebar, UserMenu } from '@zeal-haven/design-system';
+	import type { SidebarItem } from '@zeal-haven/design-system';
 
 	let { children } = $props();
 
@@ -22,6 +22,22 @@
 	);
 
 	let sidebarOpen = $state(true);
+	let username = $state('');
+
+	const sidebarItems: SidebarItem[] = [
+		{ href: '/personas', label: 'Personas' },
+		{ href: '/organizations', label: 'Organizations' },
+		{ href: '/notifications', label: 'Notifications' }
+	];
+
+	async function handleLogout() {
+		try {
+			await api('/api/auth/logout', { method: 'POST' });
+		} catch {
+			// ignore
+		}
+		window.location.assign('/login');
+	}
 
 	onMount(() => {
 		try {
@@ -32,6 +48,14 @@
 		} catch {
 			// ignore storage errors
 		}
+		(async () => {
+			try {
+				const res = await api<{ account: { username: string } }>('/api/me');
+				username = res.account.username;
+			} catch {
+				// ignore
+			}
+		})();
 	});
 </script>
 
@@ -77,7 +101,7 @@
 			<ThemeToggle />
 			{#if !hideSessionUi}
 				<NotificationBell />
-				<UserMenu />
+				<UserMenu username={username} onLogout={handleLogout} />
 			{/if}
 		</div>
 	</div>
@@ -85,7 +109,7 @@
 
 <div class="shell">
 	{#if !hideSessionUi}
-		<Sidebar bind:open={sidebarOpen} />
+		<Sidebar bind:open={sidebarOpen} items={sidebarItems} path={pathname} />
 	{/if}
 	<div class="content">
 		<main class="container">
