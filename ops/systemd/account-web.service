@@ -10,9 +10,12 @@ Environment=NODE_ENV=production
 Environment=PORT=8083
 Environment=HOST=127.0.0.1
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
-# Built by ops/deploy-staging.sh (adapter-node output). accountd proxies
-# every non-API route here; never bind this off loopback.
-ExecStart=/usr/bin/node build
+# Published by ops/publish-frontend.sh: `current` symlinks to an immutable
+# release dir under releases/. Never point this at build/ — vite rewrites
+# build/ in place and a mid-run rebuild corrupts the ESM module cache
+# (mixed old/new chunks → 500s). accountd proxies every non-API route
+# here; never bind this off loopback.
+ExecStart=/usr/bin/node current
 Restart=always
 RestartSec=2
 

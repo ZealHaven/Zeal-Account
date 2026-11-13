@@ -7,6 +7,9 @@ node_modules/
 # build output
 frontend/account/.svelte-kit/
 frontend/account/build/
+frontend/account/releases/
+frontend/account/current
+frontend/account/current.tmp.*
 # test artifacts
 test-results/
 playwright-report/

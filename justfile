@@ -78,6 +78,12 @@ build-backend:
 build-frontend:
     cd {{frontend_dir}} && npm run build
 
+# Build + publish as an immutable release + restart account-web (with health
+# check and rollback). Use this — not bare `npm run build` — to ship frontend
+# changes to the local instance (account.zealhaven.net → this machine).
+publish-frontend:
+    ops/publish-frontend.sh
+
 test:
     cd {{backend_dir}} && go test ./...
 

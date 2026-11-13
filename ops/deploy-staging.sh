@@ -36,6 +36,9 @@ rsync -a --delete \
     --exclude 'node_modules/' \
     --exclude 'bin/' \
     --exclude 'frontend/account/build/' \
+    --exclude 'frontend/account/releases/' \
+    --exclude 'frontend/account/current' \
+    --exclude 'frontend/account/current.tmp.*' \
     --exclude 'frontend/account/.svelte-kit/' \
     --exclude 'test-results/' \
     --exclude 'playwright-report/' \
@@ -84,8 +87,10 @@ if [ ! -d frontend/account/node_modules ] \
     echo "==> npm ci (frontend)"
     (cd frontend/account && npm ci)
 fi
-echo "==> build frontend"
-(cd frontend/account && npm run build)
+echo "==> build + publish frontend (immutable release)"
+# --no-restart: units are (re)installed below; the single restart at the end
+# picks up the flipped `current` symlink.
+ops/publish-frontend.sh --no-restart
 
 install -d -m 755 ~/.config/systemd/user
 install -m 644 ops/systemd/*.service ~/.config/systemd/user/
