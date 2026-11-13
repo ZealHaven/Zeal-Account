@@ -175,11 +175,11 @@
 
 <div class="narrow">
 	{#if loading}
-		<p class="muted">Loading…</p>
+		<p class="muted" role="status" aria-live="polite">Loading…</p>
 	{:else if error}
-		<p class="error">{error}</p>
+		<p class="error" role="alert">{error}</p>
 	{:else if notFound}
-		<p class="error">Persona not found.</p>
+		<p class="error" role="alert">Persona not found.</p>
 		<p><a href="/personas">Back to personas</a></p>
 	{:else if persona}
 		<div class="page-head">
@@ -219,7 +219,7 @@
 					<p class="error" role="alert">{saveError}</p>
 				{/if}
 				{#if saved}
-					<p class="success">Saved</p>
+					<p class="success" role="status" aria-live="polite">Saved</p>
 				{/if}
 				<div class="btn-row">
 					<Button type="submit" variant="primary" disabled={saving}>
@@ -234,10 +234,10 @@
 				<h2>Identity</h2>
 				<p class="identity-value mono">{persona.identity}</p>
 				{#if identityVerified}
-					<p class="success">
+					<p class="success" role="status" aria-live="polite">
 						Identity verified.
-						{#if confirmResult && confirmResult.evicted_accounts > 0}
-							Removed from {confirmResult.cleared_personas} of your other personas.
+						{#if confirmResult && confirmResult.cleared_personas > 0}
+							Identity cleared from {confirmResult.cleared_personas} other persona(s).
 						{/if}
 					</p>
 				{:else if codeRequested}
@@ -257,6 +257,9 @@
 							</Button>
 					</div>
 				{:else}
+					<p class="hint" style="margin-bottom: 0.75rem">
+						Enter your identity email → receive a code → confirm to verify.
+					</p>
 					{#if verifyError}
 						<p class="error" role="alert">{verifyError}</p>
 					{/if}
@@ -292,12 +295,13 @@
 			This will permanently delete <strong>{persona?.name}</strong>. Type the persona name to
 			confirm.
 		</p>
-		<FormField id="deleteConfirm" label="Persona name" bind:value={deleteInput} />
+		<FormField id="deleteConfirm" label="Persona name" bind:value={deleteInput} placeholder={persona?.name ?? ''} />
 		{#if deleteError}
 			<p class="error" role="alert">{deleteError}</p>
 		{/if}
 		{#snippet footer()}
 			<div class="flex items-center gap-2 justify-end">
+				<Button variant="ghost" onclick={() => (deleteOpen = false)}>Cancel</Button>
 				<Button
 					variant="danger"
 					disabled={deleteInput !== persona?.name || deleting}
@@ -305,7 +309,6 @@
 				>
 					{deleting ? 'Deleting…' : 'Delete'}
 				</Button>
-				<Button variant="ghost" onclick={() => (deleteOpen = false)}>Cancel</Button>
 			</div>
 		{/snippet}
 	</Modal>
@@ -357,28 +360,5 @@
 	}
 	.danger-zone {
 		border-color: var(--error);
-	}
-	.modal-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgb(0 0 0 / 0.5);
-		z-index: 60;
-		border: none;
-		padding: 0;
-		margin: 0;
-		cursor: pointer;
-	}
-	.modal {
-		position: fixed;
-		top: 50%;
-		left: 50%;
-		transform: translate(-50%, -50%);
-		width: min(28rem, 90vw);
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		padding: 1.25rem;
-		z-index: 61;
-		box-shadow: var(--shadow-lg);
 	}
 </style>

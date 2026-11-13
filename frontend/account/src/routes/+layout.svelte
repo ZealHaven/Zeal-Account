@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import '@zeal-haven/design-system/styles.css';
 	import '../app.css';
@@ -15,20 +16,75 @@
 	// themselves — you're signed out there by definition.
 	let hideSessionUi = $derived(
 		pathname === '/login' ||
-		pathname === '/register' ||
-		pathname === '/forgot-password' ||
-		pathname === '/onboarding' ||
-		pathname === '/persona/select'
+			pathname === '/register' ||
+			pathname === '/forgot-password' ||
+			pathname === '/onboarding' ||
+			pathname === '/persona/select'
 	);
 
 	let sidebarOpen = $state(true);
+	// Below 768px the sidebar becomes an overlay drawer (see .sidebar-host
+	// styles) instead of an in-flow rail that overflows the viewport.
+	let isMobile = $state(false);
 	let username = $state('');
+	let hamburger: HTMLButtonElement | undefined = $state();
 
 	const sidebarItems: SidebarItem[] = [
 		{ href: '/personas', label: 'Personas' },
 		{ href: '/organizations', label: 'Organizations' },
 		{ href: '/notifications', label: 'Notifications' }
 	];
+
+	function applyViewport() {
+		const mobile = window.matchMedia('(max-width: 767px)').matches;
+		isMobile = mobile;
+		if (mobile) {
+			sidebarOpen = false;
+		} else {
+			// The stored preference only describes the desktop rail; mobile
+			// always starts with the drawer closed.
+			try {
+				const stored = localStorage.getItem('account.sidebar.open');
+				sidebarOpen = stored !== 'false';
+			} catch {
+				sidebarOpen = true;
+			}
+		}
+	}
+
+	function toggleSidebar() {
+		sidebarOpen = !sidebarOpen;
+		if (!isMobile) {
+			try {
+				localStorage.setItem('account.sidebar.open', String(sidebarOpen));
+			} catch {
+				// ignore storage errors
+			}
+		}
+	}
+
+	// Escape closes the mobile drawer (focus returns to the toggle) and any
+	// open topbar dropdown (bell, user menu — both track aria-expanded).
+	function handleKeydown(e: KeyboardEvent) {
+		if (e.key !== 'Escape') return;
+		if (!hideSessionUi && isMobile && sidebarOpen) {
+			sidebarOpen = false;
+			hamburger?.focus();
+			return;
+		}
+		const triggers = document.querySelectorAll<HTMLButtonElement>(
+			'.topbar-actions [aria-expanded="true"]'
+		);
+		if (triggers.length > 0) {
+			for (const trigger of triggers) trigger.click();
+			triggers[0].focus();
+		}
+	}
+
+	// Navigating from a drawer link should close the drawer.
+	afterNavigate(() => {
+		if (isMobile) sidebarOpen = false;
+	});
 
 	async function handleLogout() {
 		try {
@@ -40,14 +96,9 @@
 	}
 
 	onMount(() => {
-		try {
-			const stored = localStorage.getItem('account.sidebar.open');
-			if (stored !== null) {
-				sidebarOpen = stored !== 'false';
-			}
-		} catch {
-			// ignore storage errors
-		}
+		const mq = window.matchMedia('(max-width: 767px)');
+		applyViewport();
+		mq.addEventListener('change', applyViewport);
 		(async () => {
 			try {
 				const res = await api<{ account: { username: string } }>('/api/me');
@@ -56,26 +107,25 @@
 				// ignore
 			}
 		})();
+		return () => mq.removeEventListener('change', applyViewport);
 	});
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
+
+<a href="#main" class="skip-link">Skip to content</a>
 
 <header class="topbar">
 	<div class="topbar-inner">
 		<div class="topbar-left">
 			{#if !hideSessionUi}
 				<button
+					bind:this={hamburger}
 					type="button"
 					class="icon-btn hamburger"
 					aria-label="Toggle navigation"
 					aria-expanded={sidebarOpen}
-					onclick={() => {
-						sidebarOpen = !sidebarOpen;
-						try {
-							localStorage.setItem('account.sidebar.open', String(sidebarOpen));
-						} catch {
-							// ignore
-						}
-					}}
+					onclick={toggleSidebar}
 				>
 					<!-- menu (lucide) -->
 					<svg
@@ -109,10 +159,20 @@
 
 <div class="shell">
 	{#if !hideSessionUi}
-		<Sidebar bind:open={sidebarOpen} items={sidebarItems} path={pathname} />
+		{#if isMobile && sidebarOpen}
+			<button
+				type="button"
+				class="drawer-backdrop"
+				aria-label="Close navigation"
+				onclick={() => (sidebarOpen = false)}
+			></button>
+		{/if}
+		<div class="sidebar-host" class:open={sidebarOpen} class:mobile={isMobile}>
+			<Sidebar bind:open={sidebarOpen} items={sidebarItems} path={pathname} />
+		</div>
 	{/if}
 	<div class="content">
-		<main class="container">
+		<main class="container" id="main">
 			{@render children()}
 		</main>
 	</div>
@@ -148,5 +208,50 @@
 	/* Desktop: keep page content left-aligned instead of force-centered. */
 	.content .container {
 		margin: 0;
+	}
+
+	.sidebar-host {
+		display: flex;
+		flex-shrink: 0;
+	}
+
+	/* Sidebar link rows: py-2 + 20px line-height = 36px < 44px target. */
+	.sidebar-host :global(aside nav a) {
+		padding-block: 0.75rem;
+	}
+
+	.drawer-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		background: rgb(0 0 0 / 0.5);
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+	}
+
+	/* Mobile: the DS sidebar leaves the flex flow and slides in as an
+	   overlay drawer. Closed = translated fully off-screen (its w-12
+	   collapsed rail would otherwise still cover the left edge). */
+	@media (max-width: 767px) {
+		.sidebar-host.mobile {
+			position: fixed;
+			top: 0;
+			left: 0;
+			bottom: 0;
+			z-index: 50;
+			transform: translateX(-100%);
+			transition: transform var(--speed) ease;
+			box-shadow: var(--shadow-lg);
+		}
+
+		.sidebar-host.mobile.open {
+			transform: translateX(0);
+		}
+
+		.sidebar-host.mobile :global(aside) {
+			height: 100%;
+			background: var(--surface);
+		}
 	}
 </style>

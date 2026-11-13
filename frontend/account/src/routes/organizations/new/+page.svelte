@@ -8,6 +8,10 @@
 	let errors = $state<{ name?: string }>({});
 	let submitting = $state(false);
 	let serverError = $state('');
+	$effect(() => {
+		void name;
+		serverError = '';
+	});
 
 	function validate(): boolean {
 		const e: { name?: string } = {};
@@ -46,7 +50,7 @@
 
 	<div class="card">
 		<form onsubmit={submit}>
-			<FormField id="name" label="Name" bind:value={name} error={errors.name} />
+			<FormField id="name" label="Name" bind:value={name} error={errors.name} required />
 			{#if serverError}
 				<p class="error" role="alert">{serverError}</p>
 			{/if}

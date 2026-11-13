@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import { api, ApiError } from '../../../lib/api';
 	import { FormField, Button, LinkButton } from '@zeal-haven/design-system';
 
@@ -17,6 +18,18 @@
 		errors = e;
 		return Object.keys(e).length === 0;
 	}
+
+	function validateName() {
+		if (!name.trim()) errors = { ...errors, name: 'Name is required' };
+		else {
+			const { name: _n, ...rest } = errors;
+			errors = rest;
+		}
+	}
+
+	onMount(() => {
+		document.getElementById('name')?.focus();
+	});
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -52,13 +65,16 @@
 
 	<div class="card">
 		<form onsubmit={submit}>
-			<FormField id="name" label="Name" bind:value={name} error={errors.name} />
+			<div onfocusout={validateName}>
+				<FormField id="name" label="Name" required={true} bind:value={name} error={errors.name} />
+			</div>
 			<FormField
 				id="identity"
 				label="Identity (optional)"
 				bind:value={identity}
 				placeholder="email, phone, handle…"
 			/>
+			<p class="hint">Optional — you can verify an identity later via email.</p>
 			<FormField
 				id="description"
 				label="Description (optional)"
@@ -66,11 +82,12 @@
 				bind:value={description}
 				rows={3}
 			/>
+			<p class="hint">Optional — you can verify an identity later via email.</p>
 			{#if serverError}
 				<p class="error" role="alert">{serverError}</p>
 			{/if}
 			<div class="btn-row">
-				<Button type="submit" variant="primary" disabled={submitting}>
+				<Button type="submit" variant="primary" disabled={submitting} {...({ 'aria-busy': submitting } as any)}>
 					{submitting ? 'Creating…' : 'Create persona'}
 				</Button>
 				<LinkButton variant="ghost" href="/personas">Cancel</LinkButton>

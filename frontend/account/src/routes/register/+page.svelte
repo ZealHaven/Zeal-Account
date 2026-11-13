@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '../../lib/api';
-	import { FormField, Button } from '@zeal-haven/design-system';
+	import { Form, FormField, Button } from '@zeal-haven/design-system';
 	import { RecoveryCodes } from '@zeal-haven/design-system';
 	import type { RegisterResponse } from '../../lib/types';
 
@@ -32,6 +32,30 @@
 		return Object.keys(e).length === 0;
 	}
 
+	function validateField(field: 'username' | 'password' | 'confirm') {
+		const e = { ...errors };
+		delete e[field];
+		if (field === 'username') {
+			if (username.length < 3 || username.length > 32) {
+				e.username = 'Username must be 3-32 characters';
+			} else if (username && !/^[a-z0-9._-]+$/i.test(username)) {
+				e.username = 'Only letters, numbers, dots, underscores, hyphens';
+			}
+		} else if (field === 'password') {
+			if (password.length < 8) e.password = 'Password must be at least 8 characters';
+		} else {
+			if (confirm !== password) e.confirm = 'Passwords must match';
+		}
+		errors = e;
+	}
+
+	function handleBlur(event: FocusEvent) {
+		const id = (event.target as HTMLElement | null)?.id;
+		if (id === 'username' || id === 'password' || id === 'confirm') {
+			validateField(id as 'username' | 'password' | 'confirm');
+		}
+	}
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		serverError = '';
@@ -60,7 +84,11 @@
 		{#if recoveryCodes}
 			<h1>Save your recovery codes</h1>
 			<p class="sub">Ten one-time codes — each resets your password once.</p>
-			<RecoveryCodes codes={recoveryCodes} bind:acknowledged />
+			<RecoveryCodes
+				codes={recoveryCodes}
+				bind:acknowledged
+				warning="You cannot view these codes again after leaving this page — save them now"
+			/>
 			<div class="btn-row">
 				<Button
 					type="button"
@@ -75,7 +103,7 @@
 		{:else}
 			<h1>Create account</h1>
 			<p class="sub">Username and password — nothing else.</p>
-			<form onsubmit={submit}>
+			<Form onsubmit={submit} {...({ onfocusout: handleBlur } as any)}>
 				<FormField
 					id="username"
 					label="Username"
@@ -102,13 +130,29 @@
 				{#if serverError}
 					<p class="error" role="alert">{serverError}</p>
 				{/if}
-				<Button type="submit" variant="primary" class="w-full" disabled={submitting}>
+				<Button type="submit" variant="primary" class="w-full" disabled={submitting} {...({ 'aria-busy': submitting } as any)}>
+					{#if submitting}
+						<svg class="spinner" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+							<path d="M21 12a9 9 0 1 1-6.219-8.56" />
+						</svg>
+					{/if}
 					{submitting ? 'Creating…' : 'Create account'}
 				</Button>
-			</form>
+			</Form>
 			<div class="auth-foot">
 				<span>Already have an account? <a href="/login">Log in</a></span>
 			</div>
 		{/if}
 	</div>
 </div>
+
+<style>
+	.spinner {
+		animation: spin 0.8s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+</style>

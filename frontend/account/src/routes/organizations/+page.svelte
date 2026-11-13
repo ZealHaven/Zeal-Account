@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar, LinkButton } from '@zeal-haven/design-system';
+	import { Avatar, Button, LinkButton } from '@zeal-haven/design-system';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../lib/api';
 	import type { OrganizationsResponse, Organization } from '../../lib/types';
@@ -38,9 +38,10 @@
 </div>
 
 {#if loading}
-	<p class="muted">Loading…</p>
+	<p class="muted" role="status" aria-live="polite">Loading…</p>
 {:else if error}
-	<p class="error">{error}</p>
+	<p class="error" role="alert">{error}</p>
+	<Button variant="secondary" onclick={load}>Try again</Button>
 {:else if orgs.length === 0}
 	<div class="empty">
 		<p>No organizations yet — create one to configure apps and OIDC.</p>
@@ -55,7 +56,9 @@
 					<span class="org-name">{o.name}</span>
 					<span class="org-meta">Created {new Date(o.created_at).toLocaleDateString()}</span>
 				</span>
-				<span class="org-chevron" aria-hidden="true">›</span>
+				<span class="org-chevron" aria-hidden="true">
+					<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+				</span>
 			</a>
 		{/each}
 	</div>
@@ -84,29 +87,16 @@
 	}
 
 	.org-meta {
-		color: var(--text-faint);
+		color: var(--text-muted);
 		font-size: 0.775rem;
 		margin-top: 0.35rem;
 	}
 
 	.org-chevron {
-		color: var(--text-faint);
+		color: var(--text-muted);
 		font-size: 1.4rem;
 		line-height: 1;
 		align-self: center;
-	}
-
-	.avatar {
-		width: 2.25rem;
-		height: 2.25rem;
-		border-radius: 50%;
-		background: var(--primary-soft);
-		color: var(--primary);
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		font-weight: 600;
-		flex-shrink: 0;
 	}
 
 	.stack {

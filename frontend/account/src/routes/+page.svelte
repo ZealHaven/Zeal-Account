@@ -8,7 +8,9 @@
 	let error = $state('');
 	let data = $state<MeResponse | null>(null);
 
-	onMount(async () => {
+	async function load() {
+		loading = true;
+		error = '';
 		try {
 			data = await api<MeResponse>('/api/me');
 		} catch (err) {
@@ -20,17 +22,16 @@
 		} finally {
 			loading = false;
 		}
-	});
-
-	function initial(name: string): string {
-		return (name.trim()[0] ?? '?').toUpperCase();
 	}
+
+	onMount(load);
 </script>
 
 {#if loading}
-	<p class="muted">Loading…</p>
+	<p class="muted" role="status" aria-live="polite">Loading…</p>
 {:else if error}
-	<p class="error">{error}</p>
+	<p class="error" role="alert">{error}</p>
+	<button type="button" class="btn-row" onclick={load}>Try again</button>
 {:else if data}
 	<div class="page-head">
 		<div>
@@ -61,7 +62,11 @@
 								<span class="prow-identity">{p.identity}</span>
 							{/if}
 						</span>
-						<span class="prow-chevron" aria-hidden="true">›</span>
+						<span class="prow-chevron" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="m9 18 6-6-6-6" />
+							</svg>
+						</span>
 					</a>
 				{/each}
 			</div>

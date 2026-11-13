@@ -7,7 +7,9 @@ const CLIENT_NAMES: Record<string, string> = {
 
 export function clientDisplayName(id: string): string {
 	if (!id) return '';
-	return CLIENT_NAMES[id] ?? id;
+	// Unknown clients get '' — callers fall back to generic copy rather
+	// than showing a raw client_id in headings.
+	return CLIENT_NAMES[id] ?? '';
 }
 
 // Extract a client_id from an OIDC /authorize?... URL (the `next` value used

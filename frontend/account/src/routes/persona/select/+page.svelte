@@ -12,7 +12,7 @@
 	let personas = $state<Persona[]>([]);
 	let clientId = $state('');
 	let clientNameParam = $derived(page.url.searchParams.get('client_name') ?? page.url.searchParams.get('client') ?? '');
-	let clientName = $derived(clientNameParam || clientDisplayName(clientId) || clientId);
+	let clientName = $derived(clientNameParam || clientDisplayName(clientId));
 	let nextUrl = $state<string | null>(null);
 
 	let selectedId = $state<string | null>(null);
@@ -96,19 +96,25 @@
 <div class="auth">
 	<div class="auth-card wide">
 		{#if loading}
-			<p class="muted" style="margin: 0">Loading…</p>
+			<p class="muted" role="status" aria-live="polite" style="margin: 0">
+				<svg class="spinner" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+					<path d="M21 12a9 9 0 1 1-6.219-8.56" />
+				</svg>
+				Loading…
+			</p>
 		{:else if invalid}
 			<h1>Invalid sign-in request</h1>
-			<p class="error" style="margin-top: 1rem">This sign-in link is malformed or expired.</p>
+			<p class="error" role="alert" style="margin-top: 1rem">This sign-in link is malformed or expired.</p>
 			<div class="auth-foot">
 				<a href="/">Go home</a>
 			</div>
 		{:else if error}
 			<h1>Choose a persona</h1>
-			<p class="error" style="margin-top: 1rem">{error}</p>
+			<p class="error" role="alert" style="margin-top: 1rem">{error}</p>
 		{:else}
 			<h1>Choose a persona</h1>
-			<p class="sub">Sign in to <strong>{clientName || clientId}</strong> as…</p>
+			<p class="sub">Sign in to <strong>{clientName || 'the application that sent you here'}</strong> as…</p>
+			<p class="hint">Your first pick for this app becomes the default — the picker won't run again for it. (prompt=select_account forces it.)</p>
 
 			{#if personas.length === 0}
 				<div class="empty">
@@ -136,7 +142,11 @@
 								{/if}
 							</span>
 							{#if selectedId === p.id}
-								<span class="picker-check" aria-hidden="true">✓</span>
+								<span class="picker-check" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+										<path d="M20 6 9 17l-5-5" />
+									</svg>
+								</span>
 							{/if}
 						</button>
 					{/each}
@@ -215,7 +225,18 @@
 	}
 	.picker-check {
 		color: var(--primary);
-		font-weight: 700;
-		font-size: 1.1rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.spinner {
+		animation: spin 0.8s linear infinite;
+		vertical-align: middle;
+		margin-right: 0.4rem;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 </style>

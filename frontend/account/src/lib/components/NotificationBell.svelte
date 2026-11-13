@@ -43,18 +43,27 @@
 
 	async function markRead(n: Notification) {
 		if (n.read_at) return;
+		const previous = items.find((x) => x.id === n.id)?.read_at ?? null;
+		const previousCount = count;
 		const now = new Date().toISOString();
 		items = items.map((x) => (x.id === n.id ? { ...x, read_at: now } : x));
 		count = Math.max(0, count - 1);
 		try {
 			await api(`/api/notifications/${n.id}/read`, { method: 'POST' });
-		} catch {
-			// ignore
+		} catch (err) {
+			items = items.map((x) => (x.id === n.id ? { ...x, read_at: previous } : x));
+			count = previousCount;
+			if (err instanceof ApiError && err.status === 401) {
+				redirectIfLoggedOut(err);
+			} else {
+				error = err instanceof ApiError ? err.message : 'Failed to mark read';
+			}
 		}
 	}
 
 	async function markAll() {
 		markingAll = true;
+		error = '';
 		try {
 			await api('/api/notifications/read-all', { method: 'POST' });
 			const now = new Date().toISOString();
@@ -63,6 +72,8 @@
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 401) {
 				redirectIfLoggedOut(err);
+			} else {
+				error = err instanceof ApiError ? err.message : 'Failed to mark all read';
 			}
 		} finally {
 			markingAll = false;

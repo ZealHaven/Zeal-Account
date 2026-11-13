@@ -31,17 +31,24 @@
 
 	async function markRead(n: Notification) {
 		if (n.read_at) return;
+		const previous = items.find((x) => x.id === n.id)?.read_at ?? null;
 		const now = new Date().toISOString();
 		items = items.map((x) => (x.id === n.id ? { ...x, read_at: now } : x));
 		try {
 			await api(`/api/notifications/${n.id}/read`, { method: 'POST' });
-		} catch {
-			// ignore
+		} catch (err) {
+			items = items.map((x) => (x.id === n.id ? { ...x, read_at: previous } : x));
+			if (err instanceof ApiError && err.status === 401) {
+				redirectIfLoggedOut(err, '/notifications');
+			} else {
+				error = err instanceof ApiError ? err.message : 'Failed to mark read';
+			}
 		}
 	}
 
 	async function markAll() {
 		markingAll = true;
+		error = '';
 		try {
 			await api('/api/notifications/read-all', { method: 'POST' });
 			const now = new Date().toISOString();
@@ -49,6 +56,8 @@
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 401) {
 				redirectIfLoggedOut(err, '/notifications');
+			} else {
+				error = err instanceof ApiError ? err.message : 'Failed to mark all read';
 			}
 		} finally {
 			markingAll = false;
@@ -76,9 +85,9 @@
 </div>
 
 {#if loading}
-	<p class="muted">Loading…</p>
+	<p class="muted" role="status" aria-live="polite">Loading…</p>
 {:else if error}
-	<p class="error">{error}</p>
+	<p class="error" role="alert">{error}</p>
 {:else if items.length === 0}
 	<div class="empty">
 		<p>No notifications yet — security and identity events show up here.</p>
@@ -88,16 +97,25 @@
 		<h2>Unread</h2>
 		<div class="stack" style="margin-bottom: 1.75rem">
 			{#each unread as n (n.id)}
-				<button type="button" class="notif unread" onclick={() => markRead(n)}>
+				<div
+					class="notif unread"
+					role="button"
+					tabindex="0"
+					aria-label="Unread"
+					onclick={() => markRead(n)}
+					onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); markRead(n); } }}
+				>
 					<span class="notif-top">
+						<span class="unread-dot" aria-hidden="true"></span>
 						<span class="notif-title">{n.title}</span>
+						<span class="sr-only">Unread</span>
 						<span class="notif-time">{timeAgo(n.created_at)}</span>
 					</span>
 					<p class="notif-body">{n.body}</p>
 					{#if itemLink(n)}
-						<a class="notif-link" href={itemLink(n)} onclick={(e) => e.stopPropagation()}>View personas</a>
+						<a class="notif-link" href={itemLink(n)}>View personas</a>
 					{/if}
-				</button>
+				</div>
 			{/each}
 		</div>
 	{/if}
@@ -106,22 +124,27 @@
 		<h2>Read</h2>
 		<div class="stack">
 			{#each read as n (n.id)}
-				<button type="button" class="notif" onclick={() => markRead(n)}>
+				<div class="notif">
 					<span class="notif-top">
 						<span class="notif-title">{n.title}</span>
 						<span class="notif-time">{timeAgo(n.created_at)}</span>
 					</span>
 					<p class="notif-body">{n.body}</p>
 					{#if itemLink(n)}
-						<a class="notif-link" href={itemLink(n)} onclick={(e) => e.stopPropagation()}>View personas</a>
+						<a class="notif-link" href={itemLink(n)}>View personas</a>
 					{/if}
-				</button>
+				</div>
 			{/each}
 		</div>
 	{/if}
 {/if}
 
 <style>
+	/* read items are not interactive — don't advertise a pointer */
+	.notif:not(.unread) {
+		cursor: default;
+	}
+
 	h2 {
 		font-size: 0.85rem;
 		font-weight: 600;
@@ -135,5 +158,20 @@
 		font-size: 0.85rem;
 		align-self: flex-start;
 		margin-top: 0.25rem;
+		padding: 0.5rem 0.75rem;
+		min-height: 2.75rem;
+		display: inline-flex;
+		align-items: center;
+	}
+	.unread-dot {
+		display: inline-block;
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 9999px;
+		background: var(--primary);
+		flex-shrink: 0;
+	}
+	.notif.unread .notif-title {
+		font-weight: 600;
 	}
 </style>

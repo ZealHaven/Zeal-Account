@@ -27,14 +27,14 @@
 	--surface: #14171f;
 	--surface-2: #1a1d26;
 	--surface-3: #232735;
-	--border: #262b37;
-	--border-strong: #394152;
+	--border: #394152;
+	--border-strong: #525b6e;
+	--border-input: #626b80; /* ≥3:1 vs surface-2 #1a1d26 (3.2) and bg (3.6) */
 	--text: #e7e9ee;
 	--text-muted: #a2a9b8;
-	--text-faint: #7c8494;
+	--text-faint: #9aa3b2;
 	--primary: #5b7cff;
 	--primary-hover: #6f8dff;
-	--primary-text: #ffffff;
 	--primary-soft: rgb(91 124 255 / 0.14);
 	--link: #93a9ff;
 	--ring: rgb(91 124 255 / 0.45);
@@ -55,18 +55,18 @@
 	--surface: #ffffff;
 	--surface-2: #ffffff;
 	--surface-3: #f1f5f9;
-	--border: #e2e8f0;
-	--border-strong: #cbd5e1;
+	--border: #cbd5e1;
+	--border-strong: #94a3b8;
+	--border-input: #848fa0; /* ≥3:1 vs white fill (3.3) and page bg (3.1) */
 	--text: #0f172a;
 	--text-muted: #475569;
-	--text-faint: #64748b;
+	--text-faint: #52607a;
 	--primary: #2563eb;
 	--primary-hover: #1d4ed8;
-	--primary-text: #ffffff;
 	--primary-soft: rgb(37 99 235 / 0.1);
 	--link: #1d4ed8;
 	--ring: rgb(37 99 235 / 0.35);
-	--success: #16a34a;
+	--success: #15803d;
 	--warning: #b45309;
 	--error: #dc2626;
 	--shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
@@ -149,12 +149,62 @@ code {
 	border-radius: 4px;
 }
 
+/* keyboard-first affordance: first tab stop on every page */
+.skip-link {
+	position: absolute;
+	left: 1rem;
+	top: -3.5rem;
+	z-index: 100;
+	padding: 0.6rem 1rem;
+	background: var(--surface);
+	color: var(--text);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-sm);
+	box-shadow: var(--shadow);
+	font-weight: 600;
+	transition: top var(--speed) ease;
+}
+
+.skip-link:focus {
+	top: 0.75rem;
+}
+
 ::selection {
 	background: var(--primary-soft);
 }
 
 button {
 	font: inherit;
+}
+
+/* affordance: everything clickable looks clickable (design-system Button
+   ships without cursor:pointer; see plan 2 batch 1) */
+button:not(:disabled),
+a,
+[role='button'],
+summary,
+label[for],
+select {
+	cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled='true'] {
+	cursor: not-allowed;
+}
+
+/* design-system Button/Input ship h-8/h-10 (32/40px) < 44px touch target;
+   unlayered app.css outranks the DS @layer utilities, so min-height wins.
+   Remove once the upstream package bumps to h-11 (plan 2 batch 10). */
+button.h-8,
+button.h-9,
+button.h-10,
+a.h-8,
+a.h-9,
+a.h-10,
+input.h-8,
+input.h-10 {
+	min-height: 2.75rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -310,6 +360,8 @@ button {
 	align-items: center;
 	justify-content: center;
 	position: relative;
+	min-width: 2.75rem;
+	min-height: 2.75rem;
 	background: var(--surface-2);
 	border: 1px solid var(--border);
 	color: var(--text-muted);
@@ -365,7 +417,7 @@ input:not([type='checkbox']):not([type='radio']),
 textarea {
 	width: 100%;
 	background: var(--surface-2);
-	border: 1px solid var(--border);
+	border: 1px solid var(--border-input);
 	border-radius: var(--radius-sm);
 	padding: 0.65rem 0.8rem;
 	font: inherit;
@@ -384,7 +436,7 @@ textarea::placeholder {
 .input:hover,
 input:not([type='checkbox']):not([type='radio']):hover,
 textarea:hover {
-	border-color: var(--border-strong);
+	border-color: color-mix(in srgb, var(--border-input) 60%, var(--text));
 }
 
 .input:focus,
@@ -562,4 +614,14 @@ textarea {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
+}
+
+/* DS ThemeToggle/bell use p-2 (~32px), UserMenu py-1.5 (~34px) — all
+   below the 44px touch target. */
+.topbar-actions button {
+	min-height: 2.75rem;
+}
+
+.topbar-actions button.p-2 {
+	min-width: 2.75rem;
 }
