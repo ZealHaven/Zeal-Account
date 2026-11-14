@@ -1,3 +1,6 @@
 go 1.26.8
 
-use ./backend/account
+use (
+	./backend/account
+	./sdk/go
+)

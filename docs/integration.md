@@ -4,11 +4,33 @@ Guide for first-party Zeal products that authenticate through Zeal
 Account. It covers registering your client, the redirect setup, token
 validation via JWKS, the persona claims, and refresh-token rotation.
 
-**Reference implementation:** [Zeal Connect](../../Connect) — its
-authorization-code + PKCE client is the worked example throughout, and
-`Connect/backend/connect/internal/integration/phase1_test.go` is a
-working end-to-end test you can copy. The gotchas in §8 all come from
-that first integration.
+**Reference implementation:** [Zeal Connect](../../Connect) — it is wired to
+the SDKs below (§0), and `Connect/backend/connect/internal/integration/phase1_test.go`
+is a working end-to-end test you can copy. The gotchas in §8 all come from
+that first integration (which is what the SDKs now bake in).
+
+## 0. Use the SDK (recommended)
+
+First-party products should **not** hand-roll the flow — the SDKs in
+[`sdk/`](../sdk) wrap everything below (§3–§8) behind a small API:
+
+- **Go backend (BFF):** [`sdk/go`](../go) — `account.New` +
+  `account.NewHandler` gives you `/auth/login`, `/auth/callback`,
+  `/auth/logout`, `/auth/me`, and a `RequireAuth` guard. Your backend
+  holds the tokens; the browser only gets a session cookie.
+- **Browser:** [`sdk/ts`](../ts) — `createZealAuth({ apiBase: "/auth" })`
+  with `login()`, `getSession()`, `logout()`, `onAuthStateChanged()`.
+
+The rest of this document is the protocol the SDKs implement — read it to
+understand the flow, or if you are integrating without the SDK.
+
+The Go SDK is **end-to-end verified** against a live Account by
+[Zeal Connect](../../Connect)'s integration test
+(`backend/connect/internal/integration/phase1_test.go`,
+`TestPhase1LoginKeyPublish`): login → authorize (persona picker) → code →
+`/token` (Basic + PKCE) → JWKS-validated ID token (`sub` = persona ID) →
+profile sync → session → key publish → logout. Run it from `~/Zeal/Connect`
+with Account running locally (see that test's `requireAccount`).
 
 ## 1. Registering your client
 
@@ -36,6 +58,7 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
 VALUES ('connect', 'http://localhost:8190/auth/callback'),
+       ('connect', 'https://connect.zealhaven.net/auth/callback'),
        ('connect', 'https://connect.zealhaven.id/auth/callback')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;
 ```
@@ -141,9 +164,12 @@ Validate ID tokens **locally** — no call to Account per request:
    `client_id`, `exp` in the future, `nonce` equals the one you sent.
 4. `sub` is the **Persona ID** — see §6.
 
-Access tokens are JWTs too (same key, 15 min) — for `GET /userinfo` or
-API calls. Opaque refresh tokens are not JWTs: never parse them; send
-them to `/token` only.
+Access tokens are **opaque** (HMAC, not JWTs) — they cannot be validated
+locally. Validate them by calling `GET /userinfo` with the bearer token
+(server-side introspection); it returns `sub` + the `zeal_*` claims. Opaque
+refresh tokens are likewise not JWTs: never parse them; send them to
+`/token` only. **ID tokens** are the JWTs — validate those locally via JWKS
+as above.
 
 ## 6. Persona claims — the contract
 

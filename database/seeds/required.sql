@@ -38,6 +38,7 @@ WHERE id = 'connect' AND organization_id IS NULL;
 
 INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
 VALUES ('connect', 'http://localhost:8190/auth/callback'),
+       ('connect', 'https://connect.zealhaven.net/auth/callback'),
        ('connect', 'https://connect.zealhaven.id/auth/callback')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;
 

@@ -35,6 +35,12 @@ the fosite integration).
 - SvelteKit frontend in `frontend/account/` — serves the portal (persona
   management, username/password settings) and the OIDC UI (login, persona
   picker, consent).
+- Client SDKs in `sdk/` — a Go BFF SDK (`sdk/go`, module
+  `github.com/ZealHaven/Zeal-Account/sdk/go`) and a thin browser shim
+  (`sdk/ts`, `@zeal/account`) that wrap this provider so first-party
+  products integrate without hand-rolling the OIDC flow. They are consumed
+  via a local `replace`/`go.work` today (publish/tag later). See
+  `docs/integration.md` §0 and `sdk/go/README.md`.
 - In dev the Go process serves the API and proxies the Vite dev server; in
   production it proxies the built SvelteKit server (single front door,
   same pattern as `~/Zeal/Monitor`).

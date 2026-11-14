@@ -10,6 +10,7 @@ frontend/account/build/
 frontend/account/releases/
 frontend/account/current
 frontend/account/current.tmp.*
+sdk/ts/dist/
 # test artifacts
 test-results/
 playwright-report/

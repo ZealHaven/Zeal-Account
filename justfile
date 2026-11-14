@@ -87,6 +87,11 @@ publish-frontend:
 test:
     cd {{backend_dir}} && go test ./...
 
+# Go SDK unit tests (fake OIDC provider; no live Account needed).
+test-sdk:
+    cd sdk/go && go test ./...
+    cd sdk/ts && npm run check
+
 test-cover:
     cd {{backend_dir}} && go test -cover ./...
 
