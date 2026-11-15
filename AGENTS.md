@@ -53,6 +53,11 @@ the fosite integration).
   or `just seed` for both; deploys run `just seed-required`.
 - Task runner: `just`. See the `justfile` for canonical commands — prefer
   adding a recipe over inventing ad-hoc commands.
+- **Publish on every change** (standing instruction): after any change that
+  affects this frontend — routes/components, `app.css`, or a vendored
+  design-system bump (`vendor/*.tgz`) — run `just publish-frontend` so
+  account.zealhaven.net always serves the latest. Then verify the live site
+  (login → sidebar states) before calling it done.
 
 ## Conventions
 
