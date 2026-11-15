@@ -13,10 +13,10 @@ type ctxKey struct{}
 
 // hostToIssuer maps a request host (without port) to its canonical issuer.
 var hostToIssuer = map[string]string{
-	"account.local":       "http://account.local",
+	"account.local":         "http://account.local",
 	"account.zealhaven.net": "https://account.zealhaven.net",
-	"localhost":           "http://localhost:8082",
-	"127.0.0.1":           "http://127.0.0.1:8082",
+	"localhost":             "http://localhost:8082",
+	"127.0.0.1":             "http://127.0.0.1:8082",
 }
 
 // ForHost returns the canonical issuer for a host (port stripped), or "".

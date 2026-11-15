@@ -27,16 +27,16 @@ import (
 
 // Deps are the infrastructure handles the router needs.
 type Deps struct {
-	FrontendURL        string
-	Pool               *pgxpool.Pool
-	RDB                *redis.Client
-	Secure             bool
-	Issuer             string
-	KeyEncHex          string
-	GlobalSecret       string
-	SMTP               mailer.Config
-	Log                *slog.Logger
-	RateLimitsEnabled  bool
+	FrontendURL       string
+	Pool              *pgxpool.Pool
+	RDB               *redis.Client
+	Secure            bool
+	Issuer            string
+	KeyEncHex         string
+	GlobalSecret      string
+	SMTP              mailer.Config
+	Log               *slog.Logger
+	RateLimitsEnabled bool
 }
 
 // New builds the root handler. FrontendURL may be empty, in which case
