@@ -412,7 +412,9 @@ Vite; prod: built Node server) — same pattern as `~/Zeal/Monitor`.
       many-to-many membership (superadmin + member).
 - [x] Apps (OAuth/OIDC clients) are scoped to an organization and managed
       by superadmins: create (confidential clients get a one-time secret),
-      update, disable, delete, regenerate secret.
+      update (name, scopes, redirect URIs, public/confidential — the app id
+      is immutable; flipping the type mints or drops the one-time secret),
+      disable, delete, regenerate secret.
 - [x] Portal UI: list/create organizations, members, apps & OIDC endpoints.
 - [x] Existing `connect`/`zeal-test` clients backfilled to the
       `Zeal Haven` organization.

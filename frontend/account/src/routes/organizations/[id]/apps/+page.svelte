@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { Button, LinkButton, Modal } from '@zeal-haven/design-system';
+	import { Badge, Button, FormField, LinkButton, Modal } from '@zeal-haven/design-system';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../../lib/api';
+	import ScopePills from '../../../../lib/components/ScopePills.svelte';
+	import UriListEditor from '../../../../lib/components/UriListEditor.svelte';
+	import { timeAgo } from '../../../../lib/timeAgo';
 	import type { OrgApp, OrgAppsResponse, Organization } from '../../../../lib/types';
 
 	const orgId = $derived(page.params.id);
@@ -16,17 +19,29 @@
 	let newId = $state('');
 	let newName = $state('');
 	let isPublic = $state(true);
-	let redirectUris = $state('');
-	let scopes = $state('openid,profile');
+	let createUris = $state<string[]>([]);
+	let createScopes = $state<string[]>(['openid', 'profile']);
+	let createUrisError = $state('');
 	let creating = $state(false);
 	let createError = $state('');
 	let createdSecret = $state('');
 	let createdConfig = $state<{ appId: string; name: string; isPublic: boolean; redirectUri: string; secret?: string; issuer: string } | null>(null);
 	let copied = $state('');
-let editingId = $state<string | null>(null);
-let editName = $state('');
-let editError = $state('');
-let editSaving = $state(false);
+	let flash = $state('');
+
+	// Edit modal — mirrors create, minus App ID: the id is the OAuth
+	// client_id every integration sends, so it stays immutable.
+	let editOpen = $state(false);
+	let editApp = $state<OrgApp | null>(null);
+	let editName = $state('');
+	let editIsPublic = $state(false);
+	let editUris = $state<string[]>([]);
+	let editScopes = $state<string[]>([]);
+	let editErrors = $state<{ name?: string; uris?: string; scopes?: string }>({});
+	let editError = $state('');
+	let editSaving = $state(false);
+	// Element that opened the dialog — focus is handed back on close.
+	let editTrigger: HTMLElement | null = null;
 
 	// Regenerate secret modal
 	let regenOpen = $state(false);
@@ -46,7 +61,31 @@ let editSaving = $state(false);
 	let disableLoading = $state(false);
 	let disableError = $state('');
 
+	// Re-enable is non-destructive, so it runs inline (no confirmation).
+	let enablingId = $state<string | null>(null);
+	let enableError = $state('');
+
 	onMount(load);
+
+	// WAI-ARIA dialog: focus the first field when it opens, hand focus back to
+	// the row button that opened it when it closes (effects run post-render).
+	$effect(() => {
+		if (editOpen) {
+			document.getElementById('editName')?.focus();
+		} else if (editTrigger?.isConnected) {
+			editTrigger.focus();
+		}
+	});
+
+	// "1 redirect URI" / "2 redirect URIs"
+	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+	function flashFor(message: string) {
+		flash = message;
+		setTimeout(() => {
+			if (flash === message) flash = '';
+		}, 5000);
+	}
 
 	async function copy(key: string, value: string) {
 		try {
@@ -95,22 +134,30 @@ let editSaving = $state(false);
 		}
 	}
 
+	function toggleCreate() {
+		showCreate = !showCreate;
+		createError = '';
+	}
+
 	async function createApp(e: SubmitEvent) {
 		e.preventDefault();
 		createError = '';
+		createUrisError = '';
 		createdSecret = '';
+		if (createUris.length === 0) {
+			createUrisError = 'Add at least one redirect URI';
+			return;
+		}
 		creating = true;
 		try {
-			const uris = redirectUris.split('\n').map((s) => s.trim()).filter(Boolean);
-			const sc = scopes.split(',').map((s) => s.trim()).filter(Boolean);
 			const res = await api<{ app: OrgApp; client_secret?: string }>(`/api/organizations/${orgId}/apps`, {
 				method: 'POST',
 				body: {
 					id: newId.trim() || undefined,
 					name: newName,
 					is_public: isPublic,
-					scopes: sc,
-					redirect_uris: uris
+					scopes: createScopes,
+					redirect_uris: createUris
 				}
 			});
 			apps = [...apps, res.app];
@@ -125,7 +172,7 @@ let editSaving = $state(false);
 			};
 			newId = '';
 			newName = '';
-			redirectUris = '';
+			createUris = [];
 			showCreate = false;
 		} catch (err) {
 			createError = err instanceof ApiError ? err.message : 'Failed to create';
@@ -194,6 +241,23 @@ let editSaving = $state(false);
 		}
 	}
 
+	async function enableApp(a: OrgApp) {
+		enableError = '';
+		enablingId = a.id;
+		try {
+			const res = await api<{ app: OrgApp }>(`/api/organizations/${orgId}/apps/${a.id}`, {
+				method: 'PATCH',
+				body: { status: 'active' }
+			});
+			apps = apps.map((x) => (x.id === a.id ? res.app : x));
+			flashFor(`"${res.app.name}" re-enabled.`);
+		} catch (err) {
+			enableError = err instanceof ApiError ? err.message : 'Failed to enable';
+		} finally {
+			enablingId = null;
+		}
+	}
+
 	function openDelete(id: string) {
 		deleteTargetId = id;
 		deleteError = '';
@@ -217,31 +281,78 @@ let editSaving = $state(false);
 	}
 
 	function startEdit(a: OrgApp) {
-		editingId = a.id;
+		editTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		editApp = a;
 		editName = a.name;
+		editIsPublic = a.is_public;
+		editUris = [...a.redirect_uris];
+		editScopes = [...a.scopes];
+		editErrors = {};
 		editError = '';
+		editOpen = true;
 	}
 
 	function cancelEdit() {
-		editingId = null;
-		editName = '';
+		editOpen = false;
+		editApp = null;
+		editErrors = {};
 		editError = '';
 	}
 
-	async function saveEdit(a: OrgApp) {
+	function validateEdit(): boolean {
+		const e: { name?: string; uris?: string; scopes?: string } = {};
+		if (!editName.trim()) e.name = 'Name is required';
+		else if (editName.trim().length > 80) e.name = 'Name must be 80 characters or fewer';
+		if (editUris.length === 0) e.uris = 'Add at least one redirect URI';
+		if (editScopes.length === 0) e.scopes = 'Keep at least one scope';
+		editErrors = e;
+		return Object.keys(e).length === 0;
+	}
+
+	function submitEdit(e: SubmitEvent) {
+		e.preventDefault();
+		saveEdit();
+	}
+
+	async function saveEdit() {
+		if (!editApp || editSaving) return;
 		editError = '';
+		if (!validateEdit()) return;
+		const target = editApp;
+		const typeChanged = target.is_public !== editIsPublic;
 		editSaving = true;
 		try {
-			const res = await api<{ app: OrgApp }>(`/api/organizations/${orgId}/apps/${a.id}`, {
-				method: 'PATCH',
-				body: {
-					name: editName,
-					status: a.status,
-					scopes: a.scopes,
-					redirect_uris: a.redirect_uris
+			const res = await api<{ app: OrgApp; client_secret?: string }>(
+				`/api/organizations/${orgId}/apps/${target.id}`,
+				{
+					method: 'PATCH',
+					body: {
+						name: editName.trim(),
+						is_public: editIsPublic,
+						scopes: editScopes,
+						redirect_uris: editUris
+					}
 				}
-			});
-			apps = apps.map((x) => (x.id === a.id ? res.app : x));
+			);
+			apps = apps.map((x) => (x.id === target.id ? res.app : x));
+			if (res.client_secret) {
+				// Became confidential: surface the one-time secret + a fresh
+				// integration snippet, same as regenerating a secret.
+				createdSecret = res.client_secret;
+				createdConfig = {
+					appId: res.app.id,
+					name: res.app.name,
+					isPublic: res.app.is_public,
+					redirectUri: res.app.redirect_uris[0] ?? '',
+					secret: res.client_secret,
+					issuer: info?.issuer ?? ''
+				};
+				flashFor('App updated — a new client secret was generated. Copy it now, it is shown once.');
+			} else if (typeChanged && res.app.is_public) {
+				flashFor('App updated — it is now public, so its client secret was removed.');
+			} else {
+				flashFor('App updated.');
+			}
 			cancelEdit();
 		} catch (err) {
 			editError = err instanceof ApiError ? err.message : 'Failed to save';
@@ -261,7 +372,7 @@ let editSaving = $state(false);
 	</h1>
 	<div class="head-actions">
 		<LinkButton variant="secondary" href={`/organizations/${orgId}`}>Back</LinkButton>
-		<Button variant="primary" onclick={() => (showCreate = !showCreate)}>
+		<Button variant="primary" onclick={toggleCreate}>
 			{showCreate ? 'Cancel' : 'New app'}
 		</Button>
 	</div>
@@ -300,29 +411,46 @@ let editSaving = $state(false);
 	</div>
 {/if}
 
+{#if flash}
+	<p class="flash" role="status">{flash}</p>
+{/if}
+
 {#if showCreate}
 	<div class="card create-card">
 		<form onsubmit={createApp}>
 			<div class="field">
 				<label for="newId">App ID (optional)</label>
 				<input id="newId" class="input" bind:value={newId} placeholder="auto-generated if empty" />
+				<p class="hint">The OAuth <code>client_id</code> — letters, digits, dash, underscore. Immutable after creation.</p>
 			</div>
 			<div class="field">
 				<label for="newName">Name</label>
 				<input id="newName" class="input" bind:value={newName} required />
 			</div>
 			<div class="field">
-				<input id="isPublic" type="checkbox" bind:checked={isPublic} />
-				<label for="isPublic">Public (SPA, PKCE only)</label>
+				<label class="check" for="isPublic">
+					<input id="isPublic" type="checkbox" bind:checked={isPublic} />
+					<span>Public (SPA, PKCE only)</span>
+				</label>
+				<p class="hint">
+					Public clients authenticate with PKCE and never send a secret. Confidential clients also send a
+					<code>client_secret</code> (generated once at creation).
+				</p>
 			</div>
-			<div class="field">
-				<label for="redirectUris">Redirect URIs (one per line)</label>
-				<textarea id="redirectUris" class="input" bind:value={redirectUris} rows="3" required></textarea>
-			</div>
-			<div class="field">
-				<label for="scopes">Scopes (comma separated)</label>
-				<input id="scopes" class="input" bind:value={scopes} />
-			</div>
+			<UriListEditor
+				id="redirectUris"
+				label="Redirect URIs"
+				required
+				bind:uris={createUris}
+				error={createUris.length === 0 ? createUrisError : ''}
+				hint="Matched exactly — scheme, host, port, path. Register every origin you use (dev, prod)."
+			/>
+			<ScopePills
+				id="scopes"
+				label="Scopes"
+				bind:scopes={createScopes}
+				hint="Click a pill to toggle. openid is always granted — it is required for sign-in."
+			/>
 			{#if createError}
 				<p class="error" role="alert">{createError}</p>
 			{/if}
@@ -338,43 +466,117 @@ let editSaving = $state(false);
 {:else if apps.length === 0}
 	<div class="empty"><p>No apps yet.</p><Button variant="primary" onclick={() => (showCreate = true)}>Create your first app</Button></div>
 {:else}
+	{#if enableError}
+		<p class="error" role="alert">{enableError}</p>
+	{/if}
 	<div class="stack">
 		{#each apps as a (a.id)}
 			<div class="card app-card">
 				<div class="app-main">
-					{#if editingId === a.id}
-						<div class="field">
-							<label for={`edit-${a.id}`}>Name</label>
-							<input id={`edit-${a.id}`} class="input" bind:value={editName} />
-						</div>
-						{#if editError}
-							<p class="error" style="margin: 0.25rem 0 0" role="alert">{editError}</p>
-						{/if}
-					{:else}
+					<div class="app-title">
 						<span class="app-name">{a.name}</span>
-					{/if}
-					<span class="app-id"><code>{a.id}</code></span>
-					<span class="app-meta">{a.is_public ? 'public' : 'confidential'} · {a.status} · {a.redirect_uris.length} redirect(s)</span>
+						<Badge size="sm" variant={a.is_public ? 'info' : 'secondary'}>{a.is_public ? 'public' : 'confidential'}</Badge>
+						<Badge size="sm" variant={a.status === 'active' ? 'success' : 'danger'}>{a.status}</Badge>
+					</div>
+					<div class="app-id">
+						<code>{a.id}</code>
+						<button type="button" class="copy" onclick={() => copy(`id-${a.id}`, a.id)}>
+							{copied === `id-${a.id}` ? 'Copied' : 'Copy ID'}
+						</button>
+					</div>
+					<span class="app-meta">
+						{plural(a.redirect_uris.length, 'redirect URI')} · {plural(a.scopes.length, 'scope')} ·
+						updated {timeAgo(a.updated_at)}
+					</span>
 				</div>
 				<div class="app-actions">
-					{#if editingId === a.id}
-						<Button variant="primary" disabled={editSaving} onclick={() => saveEdit(a)}>{editSaving ? 'Saving…' : 'Save'}</Button>
-						<Button variant="secondary" onclick={cancelEdit}>Cancel</Button>
-					{:else}
-						<Button variant="secondary" onclick={() => startEdit(a)}>Edit</Button>
-						{#if !a.is_public}
-							<Button variant="secondary" onclick={() => openRegen(a.id)}>Regenerate secret</Button>
-						{/if}
-						{#if a.status === 'active'}
-							<Button variant="secondary" onclick={() => openDisable(a.id)}>Disable</Button>
-						{/if}
-						<Button variant="danger" onclick={() => openDelete(a.id)}>Delete</Button>
+					<Button variant="secondary" onclick={() => startEdit(a)}>Edit</Button>
+					{#if !a.is_public}
+						<Button variant="secondary" onclick={() => openRegen(a.id)}>Regenerate secret</Button>
 					{/if}
+					{#if a.status === 'active'}
+						<Button variant="secondary" onclick={() => openDisable(a.id)}>Disable</Button>
+					{:else}
+						<Button variant="secondary" disabled={enablingId === a.id} onclick={() => enableApp(a)}>
+							{enablingId === a.id ? 'Enabling…' : 'Enable'}
+						</Button>
+					{/if}
+					<Button variant="danger" onclick={() => openDelete(a.id)}>Delete</Button>
 				</div>
 			</div>
 		{/each}
 	</div>
 {/if}
+
+<Modal open={editOpen} size="lg" title="Edit app" class="edit-app-panel" onclose={cancelEdit}>
+	<form onsubmit={submitEdit}>
+		{#if editApp}
+			<div class="field">
+				<span class="static-label">App ID</span>
+				<code class="app-id-static">{editApp.id}</code>
+				<p class="hint">
+					Permanent — this is the OAuth <code>client_id</code> your product sends, so it can't be changed.
+				</p>
+			</div>
+			<div class="field">
+				<FormField id="editName" label="Name" required bind:value={editName} error={editErrors.name} />
+			</div>
+			<div class="field">
+				<label class="check" for="editIsPublic">
+					<input id="editIsPublic" type="checkbox" bind:checked={editIsPublic} />
+					<span>Public (SPA, PKCE only)</span>
+				</label>
+				<p class="hint">
+					Public clients authenticate with PKCE and never send a secret. Confidential clients also send a
+					<code>client_secret</code>.
+				</p>
+				{#if editApp.is_public !== editIsPublic}
+					<p class="notice" role="status">
+						<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+							<line x1="12" y1="9" x2="12" y2="13" />
+							<line x1="12" y1="17" x2="12.01" y2="17" />
+						</svg>
+						<span>
+							{#if editIsPublic}
+								This app becomes public: its client secret is deleted and any integration using it
+								will stop authenticating.
+							{:else}
+								This app becomes confidential: a new client secret is generated and shown once after saving.
+							{/if}
+						</span>
+					</p>
+				{/if}
+			</div>
+			<UriListEditor
+				id="editUris"
+				label="Redirect URIs"
+				required
+				bind:uris={editUris}
+				error={editUris.length === 0 ? editErrors.uris : ''}
+				hint="Matched exactly — scheme, host, port, path. Register every origin you use (dev, prod)."
+			/>
+			<ScopePills
+				id="editScopes"
+				label="Scopes"
+				bind:scopes={editScopes}
+				error={editScopes.length === 0 ? editErrors.scopes : ''}
+				hint="Click a pill to toggle. openid is always granted — it is required for sign-in."
+			/>
+			{#if editError}
+				<p class="error" role="alert">{editError}</p>
+			{/if}
+		{/if}
+	</form>
+	{#snippet footer()}
+		<div class="flex items-center gap-2 justify-end">
+			<Button variant="ghost" onclick={cancelEdit}>Cancel</Button>
+			<Button variant="primary" disabled={editSaving} onclick={saveEdit}>
+				{editSaving ? 'Saving…' : 'Save changes'}
+			</Button>
+		</div>
+	{/snippet}
+</Modal>
 
 <Modal open={regenOpen} title="Regenerate secret" onclose={() => (regenOpen = false)}>
 	<p>The current secret stops working immediately. Any integration using it will break until updated.</p>
@@ -427,13 +629,65 @@ let editSaving = $state(false);
 	.crumb-sep { color: var(--text-faint); margin: 0 0.35rem; }
 	.head-actions { display: flex; gap: 0.5rem; }
 	.create-card { padding: 1rem; margin-bottom: 1rem; }
-	.field { margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
-	.field label { font-size: 0.85rem; color: var(--text-muted); }
+	.field { margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.35rem; }
+	.field label { font-size: 0.875rem; font-weight: 500; color: var(--text); }
+	.hint { margin: 0; }
+	.flash {
+		margin: 0 0 1rem;
+		padding: 0.6rem 0.85rem;
+		border: 1px solid color-mix(in srgb, var(--success) 45%, transparent);
+		background: color-mix(in srgb, var(--success) 12%, transparent);
+		color: var(--success);
+		border-radius: var(--radius-sm);
+		font-size: 0.85rem;
+	}
+	/* Checkbox rows: label wraps the control so the whole line is clickable. */
+	.check {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--text);
+		cursor: pointer;
+	}
+	.check input[type='checkbox'] {
+		width: 1.05rem;
+		height: 1.05rem;
+		accent-color: var(--primary);
+		cursor: pointer;
+	}
+	.notice {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.5rem;
+		margin: 0.25rem 0 0;
+		padding: 0.5rem 0.65rem;
+		border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+		background: color-mix(in srgb, var(--warning) 12%, transparent);
+		color: var(--warning);
+		border-radius: var(--radius-sm);
+		font-size: 0.8rem;
+		line-height: 1.45;
+	}
+	.notice svg { flex-shrink: 0; margin-top: 0.15rem; }
+	.static-label { font-size: 0.875rem; font-weight: 500; color: var(--text); }
+	.app-id-static {
+		display: block;
+		font-size: 0.85rem;
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		padding: 0.55rem 0.7rem;
+		word-break: break-all;
+	}
 	.stack { display: flex; flex-direction: column; gap: 0.75rem; }
 	.app-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 1rem; }
-	.app-main { display: flex; flex-direction: column; gap: 0.15rem; }
+	.app-main { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+	.app-title { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 	.app-name { font-weight: 600; }
-	.app-id { font-size: 0.85rem; }
+	.app-id { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; min-width: 0; }
+	.app-id code { word-break: break-all; }
 	.app-meta { color: var(--text-muted); font-size: 0.8rem; }
 	.app-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 	.secret-card { padding: 1rem; margin-bottom: 1rem; background: var(--surface-2); }
@@ -448,4 +702,11 @@ let editSaving = $state(false);
 	.subnav a { color: var(--primary); text-decoration: none; font-weight: 500; padding: 0.25rem 0; border-bottom: 2px solid transparent; }
 	.subnav a:hover { text-decoration: underline; }
 	.subnav a[aria-current="page"] { text-decoration: underline; font-weight: 600; }
+	/* The DS modal panel has no height limit; cap it so the footer stays
+	   reachable on short viewports instead of being clipped off-screen. */
+	:global(.edit-app-panel) {
+		max-height: calc(100dvh - 2rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
 </style>

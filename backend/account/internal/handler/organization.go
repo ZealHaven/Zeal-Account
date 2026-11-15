@@ -305,17 +305,23 @@ func (h *Organization) UpdateApp(w http.ResponseWriter, r *http.Request) {
 		Status       string   `json:"status"`
 		Scopes       []string `json:"scopes"`
 		RedirectURIs []string `json:"redirect_uris"`
+		IsPublic     *bool    `json:"is_public"`
 	}
 	if err := decode(r, &body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
 		return
 	}
-	app, err := h.svc.UpdateApp(r.Context(), aid, orgID, clientID, body.Name, body.Status, body.Scopes, body.RedirectURIs)
+	res, err := h.svc.UpdateApp(r.Context(), aid, orgID, clientID, body.Name, body.Status, body.Scopes, body.RedirectURIs, body.IsPublic)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"app": app})
+	out := map[string]any{"app": res.App}
+	if res.ClientSecret != "" {
+		// Converting to confidential: mint a fresh secret, shown once.
+		out["client_secret"] = res.ClientSecret
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (h *Organization) RegenerateSecret(w http.ResponseWriter, r *http.Request) {

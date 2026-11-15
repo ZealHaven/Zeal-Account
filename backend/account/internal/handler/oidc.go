@@ -296,7 +296,7 @@ func (h *OIDC) Discovery(w http.ResponseWriter, r *http.Request) {
 		"subject_types_supported":               []string{"public"},
 		"id_token_signing_alg_values_supported": []string{"RS256"},
 		"code_challenge_methods_supported":      []string{"S256"},
-		"scopes_supported":                      []string{"openid", "profile", "email"},
+		"scopes_supported":                      service.SupportedScopes,
 		"token_endpoint_auth_methods_supported": []string{"none", "client_secret_basic"},
 		"prompt_supported":                      []string{"select_account"},
 	})

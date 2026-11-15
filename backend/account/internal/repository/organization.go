@@ -305,7 +305,13 @@ func (r *Client) Create(ctx context.Context, orgID *uuid.UUID, id, name string, 
 	return a, nil
 }
 
-func (r *Client) Update(ctx context.Context, id, name, status string, scopes []string, redirectURIs []string) error {
+// Update applies a partial update: empty name/status and nil scopes mean
+// "leave as-is", a non-nil redirectURIs replaces the whole set.
+//
+// The client type and its secret move together: a non-nil secretHash stores a
+// new secret (the client just turned confidential), while isPublic=true with
+// no hash clears any stored secret (the client just turned public).
+func (r *Client) Update(ctx context.Context, id, name, status string, scopes []string, redirectURIs []string, isPublic *bool, secretHash *string) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("client update begin: %w", err)
@@ -322,6 +328,28 @@ func (r *Client) Update(ctx context.Context, id, name, status string, scopes []s
 		`, id, name, status, scopes)
 		if err != nil {
 			return fmt.Errorf("client update: %w", err)
+		}
+	}
+	if isPublic != nil {
+		if _, err := tx.Exec(ctx, `
+			UPDATE oauth_clients SET is_public = $2, updated_at = now() WHERE id = $1
+		`, id, *isPublic); err != nil {
+			return fmt.Errorf("client public flag update: %w", err)
+		}
+	}
+	switch {
+	case secretHash != nil:
+		if _, err := tx.Exec(ctx, `
+			UPDATE oauth_clients SET secret_hash = $2, updated_at = now() WHERE id = $1
+		`, id, *secretHash); err != nil {
+			return fmt.Errorf("client secret update: %w", err)
+		}
+	case isPublic != nil && *isPublic:
+		// Public clients authenticate with PKCE only — no secret to keep.
+		if _, err := tx.Exec(ctx, `
+			UPDATE oauth_clients SET secret_hash = NULL, updated_at = now() WHERE id = $1
+		`, id); err != nil {
+			return fmt.Errorf("client secret clear: %w", err)
 		}
 	}
 	if redirectURIs != nil {

@@ -41,6 +41,10 @@ There are two ways to register a client:
   confidential (server-side, gets a one-time secret shown at creation).
   The portal then shows a copy-ready env block (issuer, client id, secret,
   redirect URI, endpoints) you can paste into your product.
+- **Editing later:** **Edit** on the same page changes the name, scopes,
+  redirect URIs and the client type. The `client_id` is **immutable** — it
+  is what your integration sends. Switching confidential → public deletes
+  the secret; switching public → confidential mints a new one (shown once).
 - **SQL seed files (first-party / master data):** clients are also seeded
   by SQL seed files (migrations are schema-only and never INSERT). Add your
   client to `database/seeds/required.sql` for master data the app needs, or
@@ -65,7 +69,7 @@ ON CONFLICT (client_id, redirect_uri) DO NOTHING;
 
 | Field | Notes |
 |---|---|
-| `id` | Your product's client ID (e.g. `connect`). Used as `client_id` and as the token `aud`. |
+| `id` | Your product's client ID (e.g. `connect`). Used as `client_id` and as the token `aud`. **Immutable** — the portal won't let you change it. |
 | `secret_hash` | **bcrypt** hash (fosite's default hasher uses `bcrypt.CompareHashAndPassword`). Not the argon2 hash used for user passwords. `NULL` for public clients. |
 | `is_public` | `true` for browser-only SPA clients (PKCE only, no secret). `false` for confidential clients (secret required at `/token`). |
 | `scopes` | `{openid,profile}` is enough for first-party products. |

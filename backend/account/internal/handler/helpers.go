@@ -34,7 +34,11 @@ func writeError(w http.ResponseWriter, err error) {
 		errors.Is(err, repository.ErrOTPExpired),
 		errors.Is(err, service.ErrInvalidOrgName),
 		errors.Is(err, service.ErrInvalidAppName),
-		errors.Is(err, service.ErrInvalidClientID):
+		errors.Is(err, service.ErrInvalidClientID),
+		errors.Is(err, service.ErrInvalidAppStatus),
+		errors.Is(err, service.ErrNoRedirectURIs),
+		errors.Is(err, service.ErrNoScopes),
+		errors.Is(err, service.ErrInvalidScope):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 	case errors.Is(err, service.ErrOrgConflict),
 		errors.Is(err, service.ErrAppConflict):
