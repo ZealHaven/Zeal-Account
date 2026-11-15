@@ -30,9 +30,9 @@
 	let hamburger: HTMLButtonElement | undefined = $state();
 
 	const sidebarItems: SidebarItem[] = [
-		{ href: '/personas', label: 'Personas' },
-		{ href: '/organizations', label: 'Organizations' },
-		{ href: '/notifications', label: 'Notifications' }
+		{ href: '/personas', label: 'Personas', icon: personasIcon },
+		{ href: '/organizations', label: 'Organizations', icon: organizationsIcon },
+		{ href: '/notifications', label: 'Notifications', icon: notificationsIcon }
 	];
 
 	function applyViewport() {
@@ -110,6 +110,66 @@
 		return () => mq.removeEventListener('change', applyViewport);
 	});
 </script>
+
+<!-- Sidebar icons (lucide): shown before the label while the rail is open,
+     alone when it is collapsed. The design system hides them from screen
+     readers — the label stays in the DOM as the accessible name. -->
+{#snippet personasIcon()}
+	<svg
+		viewBox="0 0 24 24"
+		width="16"
+		height="16"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.8"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+	>
+		<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+		<circle cx="9" cy="7" r="4" />
+		<path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+		<path d="M16 3.13a4 4 0 0 1 0 7.75" />
+	</svg>
+{/snippet}
+
+{#snippet organizationsIcon()}
+	<svg
+		viewBox="0 0 24 24"
+		width="16"
+		height="16"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.8"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+	>
+		<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" />
+		<path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
+		<path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
+		<path d="M10 6h4" />
+		<path d="M10 10h4" />
+		<path d="M10 14h4" />
+		<path d="M10 18h4" />
+	</svg>
+{/snippet}
+
+{#snippet notificationsIcon()}
+	<svg
+		viewBox="0 0 24 24"
+		width="16"
+		height="16"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.8"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+	>
+		<path d="M10.268 21a2 2 0 0 0 3.464 0" />
+		<path
+			d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"
+		/>
+	</svg>
+{/snippet}
 
 <svelte:window onkeydown={handleKeydown} />
 
