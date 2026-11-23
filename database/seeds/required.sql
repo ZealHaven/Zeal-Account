@@ -42,4 +42,24 @@ VALUES ('connect', 'http://localhost:8190/auth/callback'),
        ('connect', 'https://connect.zealhaven.id/auth/callback')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;
 
+-- First-party confidential client for the ReceiptParser web companion.
+-- secret_hash is bcrypt (fosite's default hasher); the plaintext secret
+-- lives only in ReceiptParser's .env, never in this repo. Owned by the
+-- same Zeal Haven org as connect. Redirect URIs are matched exactly.
+INSERT INTO oauth_clients (id, secret_hash, name, scopes, is_public, organization_id)
+VALUES (
+    'receiptparser',
+    '$2a$12$p0VKLo6tufofkcYSUE71quEMn.GbJ66AKsxAo9THlzpobvTFVaS16',
+    'ReceiptParser',
+    '{openid,profile}',
+    false,
+    '00000000-0000-0000-0000-000000000001'
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
+VALUES ('receiptparser', 'http://localhost:8084/auth/callback'),
+       ('receiptparser', 'https://receipts.zealhaven.net/auth/callback')
+ON CONFLICT (client_id, redirect_uri) DO NOTHING;
+
 COMMIT;
