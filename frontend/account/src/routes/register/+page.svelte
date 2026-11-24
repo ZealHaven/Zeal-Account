@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api, ApiError } from '../../lib/api';
 	import { Form, FormField, Button } from '@zeal-haven/design-system';
 	import { RecoveryCodes } from '@zeal-haven/design-system';
@@ -74,8 +75,17 @@
 		}
 	}
 
+	// Preserve the OIDC `next` through registration so a new user lands back
+	// in the app that started the flow instead of the account portal.
+	function withNext(path: string): string {
+		const next = page.url.searchParams.get('next');
+		return next ? `${path}?next=${encodeURIComponent(next)}` : path;
+	}
+
+	let loginHref = $derived(withNext('/login'));
+
 	function continueOnboarding() {
-		goto('/onboarding');
+		goto(withNext('/onboarding'));
 	}
 </script>
 
@@ -140,7 +150,7 @@
 				</Button>
 			</Form>
 			<div class="auth-foot">
-				<span>Already have an account? <a href="/login">Log in</a></span>
+				<span>Already have an account? <a href={loginHref}>Log in</a></span>
 			</div>
 		{/if}
 	</div>

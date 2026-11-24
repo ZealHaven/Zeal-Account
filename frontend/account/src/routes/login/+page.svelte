@@ -12,6 +12,10 @@
 	let submitting = $state(false);
 	let serverError = $state('');
 
+	let registerHref = $derived.by(() => {
+		const next = page.url.searchParams.get('next');
+		return next ? `/register?next=${encodeURIComponent(next)}` : '/register';
+	});
 	let oidcClientId = $derived(clientIdFromNext(page.url.searchParams.get('next')));
 	let clientNameParam = $derived(page.url.searchParams.get('client_name') ?? page.url.searchParams.get('client') ?? '');
 	let oidcClientName = $derived(clientNameParam || (oidcClientId ? clientDisplayName(oidcClientId) : ''));
@@ -123,7 +127,7 @@
 		</Form>
 		<div class="auth-foot">
 			<a href="/forgot-password">Forgot password?</a>
-			<span>No account? <a href="/register">Register</a></span>
+			<span>No account? <a href={registerHref}>Register</a></span>
 		</div>
 	</div>
 </div>
