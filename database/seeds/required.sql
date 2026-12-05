@@ -62,4 +62,27 @@ VALUES ('receiptparser', 'http://localhost:8084/auth/callback'),
        ('receiptparser', 'https://receipts.zealhaven.net/auth/callback')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;
 
+-- First-party confidential client for Zeal JobHunt. secret_hash is
+-- bcrypt (fosite's default hasher); the plaintext secret lives only in
+-- JobHunt's .env, never in this repo. Owned by the same Zeal Haven org
+-- as connect. Redirect URIs are matched exactly by fosite (dev + the
+-- domain-routed staging/prod hosts).
+INSERT INTO oauth_clients (id, secret_hash, name, scopes, is_public, organization_id)
+VALUES (
+    'jobhunt',
+    '$2a$12$i2BIXA0A/qnpSiffN1MUG.OsNncSP.ronb6lUTgKgvOY4zXuaBPZy',
+    'Zeal JobHunt',
+    '{openid,profile}',
+    false,
+    '00000000-0000-0000-0000-000000000001'
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
+VALUES ('jobhunt', 'http://localhost:5101/auth/callback'),
+       ('jobhunt', 'http://127.0.0.1:5101/auth/callback'),
+       ('jobhunt', 'https://jobs.zealhaven.net/auth/callback'),
+       ('jobhunt', 'https://jobs.zealhaven.id/auth/callback')
+ON CONFLICT (client_id, redirect_uri) DO NOTHING;
+
 COMMIT;
