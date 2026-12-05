@@ -3,10 +3,12 @@
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '../../../lib/api';
 	import { FormField, Button, LinkButton } from '@zeal-haven/design-system';
+	import type { AccountIdentity } from '../../../lib/types';
 
 	let name = $state('');
-	let identity = $state('');
+	let identityID = $state('');
 	let description = $state('');
+	let identities = $state<AccountIdentity[]>([]);
 
 	let errors = $state<{ name?: string }>({});
 	let submitting = $state(false);
@@ -29,6 +31,13 @@
 
 	onMount(() => {
 		document.getElementById('name')?.focus();
+		api<{ identities: AccountIdentity[] }>('/api/me/identities')
+			.then((res) => {
+				identities = res.identities ?? [];
+			})
+			.catch(() => {
+				identities = [];
+			});
 	});
 
 	async function submit(event: SubmitEvent) {
@@ -41,7 +50,7 @@
 				method: 'POST',
 				body: {
 					name: name.trim(),
-					identity: identity.trim() || undefined,
+					identity_id: identityID || undefined,
 					description: description.trim() || undefined
 				}
 			});
@@ -68,13 +77,21 @@
 			<div onfocusout={validateName}>
 				<FormField id="name" label="Name" required={true} bind:value={name} error={errors.name} />
 			</div>
-			<FormField
-				id="identity"
-				label="Identity (optional)"
-				bind:value={identity}
-				placeholder="email, phone, handle…"
-			/>
-			<p class="hint">Optional — you can verify an identity later via email.</p>
+			<div class="field">
+				<label class="label" for="identity">Identity</label>
+				<select id="identity" class="input" bind:value={identityID}>
+					<option value="">No identity</option>
+					{#each identities as identity (identity.id)}
+						<option value={identity.id}>
+							{identity.value} ({identity.status})
+						</option>
+					{/each}
+				</select>
+			</div>
+			<p class="hint">
+				Identities are added and verified in <a href="/settings">Settings</a>. A persona can
+				only point at one your account already has.
+			</p>
 			<FormField
 				id="description"
 				label="Description (optional)"
@@ -82,7 +99,6 @@
 				bind:value={description}
 				rows={3}
 			/>
-			<p class="hint">Optional — you can verify an identity later via email.</p>
 			{#if serverError}
 				<p class="error" role="alert">{serverError}</p>
 			{/if}

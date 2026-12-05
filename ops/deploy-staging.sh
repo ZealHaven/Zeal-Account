@@ -66,6 +66,10 @@ KEY_ENC_HEX=$(openssl rand -hex 32)
 GLOBAL_SECRET=$(openssl rand -hex 32)
 DATABASE_URL=postgres://account:account@127.0.0.1:5440/account?sslmode=disable
 REDIS_URL=redis://127.0.0.1:6390/0
+# Soft-deleted accounts are hard-purged after this grace period (Go duration).
+ACCOUNT_DELETE_GRACE=720h
+# Background purge interval (Go duration); 0 disables the worker.
+ACCOUNT_PURGE_INTERVAL=1h
 # Identity-verification OTP only; empty SMTP logs codes server-side.
 SMTP_HOST=
 SMTP_PORT=587

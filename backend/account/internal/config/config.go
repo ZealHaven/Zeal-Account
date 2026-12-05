@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
+	"time"
 )
 
 // Config holds all runtime settings for accountd.
@@ -22,6 +24,8 @@ type Config struct {
 	Issuer string
 	// CookieSecure marks session cookies Secure. False for local dev.
 	CookieSecure bool
+	// Google sign-in as an upstream OIDC provider. Disabled when creds unset.
+	Google GoogleConfig
 	// SMTP settings for identity-verification codes (optional in dev:
 	// when unset, codes are logged instead of emailed).
 	SMTP SMTPConfig
@@ -36,6 +40,19 @@ type Config struct {
 	// true in production; disabled in local dev (COOKIE_SECURE=false) unless
 	// RATE_LIMIT_ENABLED is explicitly set, to keep testing unblocked.
 	RateLimitsEnabled bool
+	// DeleteGrace is how long a deleted account survives before purge.
+	// ACCOUNT_DELETE_GRACE; default 720h (30d).
+	DeleteGrace time.Duration
+	// PurgeInterval is how often the background purge worker runs.
+	// ACCOUNT_PURGE_INTERVAL; default 1h, 0 disables the worker.
+	PurgeInterval time.Duration
+}
+
+// GoogleConfig is the upstream OAuth client for Google sign-in.
+type GoogleConfig struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURL  string
 }
 
 // SMTPConfig carries the outbound mail settings.
@@ -50,6 +67,14 @@ type SMTPConfig struct {
 // Load reads configuration from the environment, applying defaults suitable
 // for local development.
 func Load() (Config, error) {
+	deleteGrace, err := getenvDuration("ACCOUNT_DELETE_GRACE", 720*time.Hour)
+	if err != nil {
+		return Config{}, err
+	}
+	purgeInterval, err := getenvDuration("ACCOUNT_PURGE_INTERVAL", time.Hour)
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
 		Addr:         getenv("ACCOUNT_ADDR", "127.0.0.1:8082"),
 		FrontendURL:  os.Getenv("FRONTEND_URL"),
@@ -57,6 +82,11 @@ func Load() (Config, error) {
 		RedisURL:     os.Getenv("REDIS_URL"),
 		Issuer:       getenv("OIDC_ISSUER", "http://localhost:8082"),
 		CookieSecure: os.Getenv("COOKIE_SECURE") == "true",
+		Google: GoogleConfig{
+			ClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+			ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+			RedirectURL:  os.Getenv("GOOGLE_REDIRECT_URL"),
+		},
 		SMTP: SMTPConfig{
 			Host: os.Getenv("SMTP_HOST"),
 			Port: getenv("SMTP_PORT", "587"),
@@ -64,8 +94,13 @@ func Load() (Config, error) {
 			Pass: os.Getenv("SMTP_PASS"),
 			From: os.Getenv("SMTP_FROM"),
 		},
-		KeyEncHex:    os.Getenv("KEY_ENC_HEX"),
-		GlobalSecret: os.Getenv("GLOBAL_SECRET"),
+		KeyEncHex:     os.Getenv("KEY_ENC_HEX"),
+		GlobalSecret:  os.Getenv("GLOBAL_SECRET"),
+		DeleteGrace:   deleteGrace,
+		PurgeInterval: purgeInterval,
+	}
+	if cfg.Google.RedirectURL == "" {
+		cfg.Google.RedirectURL = strings.TrimRight(cfg.Issuer, "/") + "/api/auth/google/callback"
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
@@ -89,6 +124,20 @@ func Load() (Config, error) {
 		cfg.RateLimitsEnabled = cfg.CookieSecure
 	}
 	return cfg, nil
+}
+
+// getenvDuration reads a duration env var, returning an error on a non-empty
+// invalid value so a typo can't silently change deletion behaviour.
+func getenvDuration(key string, fallback time.Duration) (time.Duration, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback, nil
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		return 0, fmt.Errorf("%s: invalid duration %q: %w", key, v, err)
+	}
+	return d, nil
 }
 
 func getenv(key, fallback string) string {

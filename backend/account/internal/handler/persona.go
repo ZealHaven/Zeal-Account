@@ -34,9 +34,28 @@ func (h *Persona) resolve(w http.ResponseWriter, r *http.Request) (uuid.UUID, bo
 }
 
 type personaBody struct {
-	Name        *string `json:"name"`
+	Name *string `json:"name"`
+	// Identity is rejected: identities are created/verified in Settings, and a
+	// persona may only point at one via identity_id.
 	Identity    *string `json:"identity"`
+	IdentityID  *string `json:"identity_id"`
 	Description *string `json:"description"`
+}
+
+// identityRef parses a persona identity pointer. Absent means "leave
+// unchanged" (or "none" on create); an empty string explicitly clears it.
+func identityRef(s *string) (id *uuid.UUID, present bool, ok bool) {
+	if s == nil {
+		return nil, false, true
+	}
+	if *s == "" {
+		return nil, true, true
+	}
+	parsed, err := uuid.Parse(*s)
+	if err != nil {
+		return nil, true, false
+	}
+	return &parsed, true, true
 }
 
 // List GET /api/personas
@@ -72,7 +91,16 @@ func (h *Persona) Create(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": service.ErrInvalidName.Error()})
 		return
 	}
-	p, err := h.svc.CreatePersona(r.Context(), acctID, *body.Name, body.Identity, body.Description)
+	if body.Identity != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "identities are managed in Settings; use identity_id"})
+		return
+	}
+	identityID, _, ok := identityRef(body.IdentityID)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid identity_id"})
+		return
+	}
+	p, err := h.svc.CreatePersona(r.Context(), acctID, *body.Name, body.Description, identityID)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -96,7 +124,16 @@ func (h *Persona) Update(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
 		return
 	}
-	p, err := h.svc.UpdatePersona(r.Context(), id, acctID, body.Name, body.Identity, body.Description)
+	if body.Identity != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "identities are managed in Settings; use identity_id"})
+		return
+	}
+	identityID, writeIdentityID, ok := identityRef(body.IdentityID)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid identity_id"})
+		return
+	}
+	p, err := h.svc.UpdatePersona(r.Context(), id, acctID, body.Name, body.Description, identityID, writeIdentityID)
 	if err != nil {
 		writeError(w, err)
 		return

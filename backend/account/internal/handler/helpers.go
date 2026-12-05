@@ -28,20 +28,24 @@ func writeError(w http.ResponseWriter, err error) {
 		errors.Is(err, service.ErrWrongPassword),
 		errors.Is(err, service.ErrBadRecoveryCode),
 		errors.Is(err, service.ErrIdentityVerified),
-		errors.Is(err, service.ErrNoIdentity),
+		errors.Is(err, service.ErrInvalidIdentity),
 		errors.Is(err, service.ErrAlreadyVerified),
+		errors.Is(err, service.ErrProviderIdentity),
 		errors.Is(err, repository.ErrOTPInvalid),
 		errors.Is(err, repository.ErrOTPExpired),
+		errors.Is(err, repository.ErrLastAuthMethod),
 		errors.Is(err, service.ErrInvalidOrgName),
 		errors.Is(err, service.ErrInvalidAppName),
 		errors.Is(err, service.ErrInvalidClientID),
 		errors.Is(err, service.ErrInvalidAppStatus),
 		errors.Is(err, service.ErrNoRedirectURIs),
 		errors.Is(err, service.ErrNoScopes),
-		errors.Is(err, service.ErrInvalidScope):
+		errors.Is(err, service.ErrInvalidScope),
+		errors.Is(err, service.ErrConfirmationMismatch):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 	case errors.Is(err, service.ErrOrgConflict),
-		errors.Is(err, service.ErrAppConflict):
+		errors.Is(err, service.ErrAppConflict),
+		errors.Is(err, service.ErrPasswordAlreadySet):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 	case errors.Is(err, service.ErrOrgNotFound),
 		errors.Is(err, service.ErrAppNotFound),

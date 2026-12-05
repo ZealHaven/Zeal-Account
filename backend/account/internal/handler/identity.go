@@ -33,18 +33,57 @@ func (h *Identity) accountID(w http.ResponseWriter, r *http.Request) (uuid.UUID,
 	return acctID, true
 }
 
-// Request POST /api/personas/{id}/identity/verify — send an OTP email.
-func (h *Identity) Request(w http.ResponseWriter, r *http.Request) {
+// Add POST /api/me/identities — claim an account-owned identity (pending).
+func (h *Identity) Add(w http.ResponseWriter, r *http.Request) {
 	acctID, ok := h.accountID(w, r)
 	if !ok {
 		return
 	}
-	personaID, ok := pathID(r, "id")
+	var body struct {
+		Value string `json:"value"`
+	}
+	if err := decode(r, &body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return
+	}
+	identity, err := h.svc.CreateIdentity(r.Context(), acctID, body.Value)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, identity)
+}
+
+// Delete DELETE /api/me/identities/{id} — remove an account-owned identity.
+func (h *Identity) Delete(w http.ResponseWriter, r *http.Request) {
+	acctID, ok := h.accountID(w, r)
+	if !ok {
+		return
+	}
+	id, ok := pathID(r, "id")
 	if !ok {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 		return
 	}
-	code, to, err := h.svc.RequestIdentityOTP(r.Context(), acctID, personaID)
+	if err := h.svc.DeleteIdentity(r.Context(), acctID, id); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// RequestByID POST /api/me/identities/{id}/verify — send an OTP email.
+func (h *Identity) RequestByID(w http.ResponseWriter, r *http.Request) {
+	acctID, ok := h.accountID(w, r)
+	if !ok {
+		return
+	}
+	identityID, ok := pathID(r, "id")
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+		return
+	}
+	code, to, err := h.svc.RequestIdentityOTPByID(r.Context(), acctID, identityID)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -57,13 +96,13 @@ func (h *Identity) Request(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "code sent"})
 }
 
-// Confirm POST /api/personas/{id}/identity/confirm — check the OTP.
-func (h *Identity) Confirm(w http.ResponseWriter, r *http.Request) {
+// ConfirmByID POST /api/me/identities/{id}/confirm — check the OTP.
+func (h *Identity) ConfirmByID(w http.ResponseWriter, r *http.Request) {
 	acctID, ok := h.accountID(w, r)
 	if !ok {
 		return
 	}
-	personaID, ok := pathID(r, "id")
+	identityID, ok := pathID(r, "id")
 	if !ok {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 		return
@@ -75,7 +114,7 @@ func (h *Identity) Confirm(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
 		return
 	}
-	ev, err := h.svc.ConfirmIdentityOTP(r.Context(), acctID, personaID, body.Code)
+	ev, err := h.svc.ConfirmIdentityOTPByID(r.Context(), acctID, identityID, body.Code)
 	if err != nil {
 		writeError(w, err)
 		return

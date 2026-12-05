@@ -14,8 +14,12 @@ import (
 
 	"account/backend/account/internal/config"
 	"account/backend/account/internal/db"
+	"account/backend/account/internal/google"
 	"account/backend/account/internal/mailer"
+	"account/backend/account/internal/purge"
+	"account/backend/account/internal/repository"
 	"account/backend/account/internal/server"
+	"account/backend/account/internal/service"
 )
 
 func main() {
@@ -44,6 +48,13 @@ func main() {
 	}
 	defer rdb.Close()
 
+	// One deletion service is shared by the HTTP handler and the purge
+	// worker so grace-period changes take effect in both places.
+	deletionSvc := service.NewDeletion(repository.NewAccount(pool), cfg.DeleteGrace)
+	if cfg.PurgeInterval > 0 {
+		go purge.Start(ctx, log, deletionSvc, cfg.PurgeInterval)
+	}
+
 	// OIDC signing keys are bootstrapped by server.New (single wiring point).
 	handler, err := server.New(server.Deps{
 		FrontendURL:       cfg.FrontendURL,
@@ -54,6 +65,12 @@ func main() {
 		KeyEncHex:         cfg.KeyEncHex,
 		GlobalSecret:      cfg.GlobalSecret,
 		RateLimitsEnabled: cfg.RateLimitsEnabled,
+		Deletion:          deletionSvc,
+		Google: google.Config{
+			ClientID:     cfg.Google.ClientID,
+			ClientSecret: cfg.Google.ClientSecret,
+			RedirectURL:  cfg.Google.RedirectURL,
+		},
 		SMTP: mailer.Config{
 			Host: cfg.SMTP.Host,
 			Port: cfg.SMTP.Port,

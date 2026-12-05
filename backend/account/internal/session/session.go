@@ -98,6 +98,39 @@ func (s *Store) Destroy(w http.ResponseWriter, ctx context.Context, r *http.Requ
 	return nil
 }
 
+// DestroyAll removes every login session belonging to an account, not just
+// the one on the current request. Keys are scanned in batches; a key that
+// disappears between SCAN and GET is harmless.
+func (s *Store) DestroyAll(ctx context.Context, accountID uuid.UUID) error {
+	want := accountID.String()
+	var cursor uint64
+	for {
+		keys, next, err := s.rdb.Scan(ctx, cursor, "session:*", 100).Result()
+		if err != nil {
+			return fmt.Errorf("session scan: %w", err)
+		}
+		for _, k := range keys {
+			val, err := s.rdb.Get(ctx, k).Result()
+			if errors.Is(err, redis.Nil) {
+				continue // expired/deleted between SCAN and GET
+			}
+			if err != nil {
+				return fmt.Errorf("session get: %w", err)
+			}
+			if val != want {
+				continue
+			}
+			if err := s.rdb.Del(ctx, k).Err(); err != nil {
+				return fmt.Errorf("session delete: %w", err)
+			}
+		}
+		if next == 0 {
+			return nil
+		}
+		cursor = next
+	}
+}
+
 func key(raw string) string { return "session:" + raw }
 
 func randomToken() (string, error) {

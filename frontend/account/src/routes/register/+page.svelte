@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError } from '../../lib/api';
-	import { Form, FormField, Button } from '@zeal-haven/design-system';
+	import { Form, FormField, Button, LinkButton } from '@zeal-haven/design-system';
 	import { RecoveryCodes } from '@zeal-haven/design-system';
 	import type { RegisterResponse } from '../../lib/types';
 
@@ -15,6 +16,20 @@
 	let serverError = $state('');
 	let recoveryCodes = $state<string[] | null>(null);
 	let acknowledged = $state(false);
+
+	let googleEnabled = $state(false);
+	onMount(async () => {
+		try {
+			const res = await api<{ enabled: boolean }>('/api/auth/google/status');
+			googleEnabled = res.enabled;
+		} catch {
+			googleEnabled = false;
+		}
+	});
+	let googleStartHref = $derived.by(() => {
+		const next = page.url.searchParams.get('next');
+		return next ? `/api/auth/google/start?next=${encodeURIComponent(next)}` : '/api/auth/google/start';
+	});
 
 	function validate(): boolean {
 		const e: { username?: string; password?: string; confirm?: string } = {};
@@ -112,7 +127,20 @@
 			</div>
 		{:else}
 			<h1>Create account</h1>
-			<p class="sub">Username and password — nothing else.</p>
+			<p class="sub">Username and password — or continue with Google.</p>
+			{#if googleEnabled}
+				<LinkButton variant="secondary" class="w-full google-btn" href={googleStartHref}>
+					<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+						<path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.06H12v3.9h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.89-1.74 2.99-4.3 2.99-7.36Z" />
+						<path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.61-2.41l-3.23-2.5c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.75-5.59-4.11H3.07v2.58A10 10 0 0 0 12 22Z" />
+						<path fill="#FBBC05" d="M6.41 13.94A6 6 0 0 1 6.1 12c0-.68.11-1.34.31-1.94V7.48H3.07A10 10 0 0 0 2 12c0 1.61.39 3.14 1.07 4.52l3.34-2.58Z" />
+						<path fill="#EA4335" d="M12 5.95c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.48l3.34 2.58C7.2 7.7 9.4 5.95 12 5.95Z" />
+					</svg>
+					Continue with Google
+				</LinkButton>
+				<hr class="divider" />
+				<p class="or-label">or create with a username</p>
+			{/if}
 			<Form onsubmit={submit} {...({ onfocusout: handleBlur } as any)}>
 				<FormField
 					id="username"
@@ -157,6 +185,16 @@
 </div>
 
 <style>
+	.or-label {
+		color: var(--text-muted);
+		font-size: 0.85rem;
+		margin: -0.75rem 0 1rem;
+		text-align: center;
+	}
+	:global(.auth-card .google-btn svg) {
+		margin-right: 0.5rem;
+		vertical-align: middle;
+	}
 	.spinner {
 		animation: spin 0.8s linear infinite;
 	}

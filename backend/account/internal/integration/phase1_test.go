@@ -173,29 +173,41 @@ func TestAccountPhase1(t *testing.T) {
 	}
 
 	// --- persona CRUD --------------------------------------------------------
+	// Identities are created in Settings; personas only point at one.
+	resp, body = c.do("POST", "/api/me/identities", map[string]string{"value": "person@example.com"})
+	if resp.StatusCode != 201 {
+		t.Fatalf("identity add: %d %v", resp.StatusCode, body)
+	}
+	identityID := body["id"].(string)
+
 	resp, body = c.do("POST", "/api/personas", map[string]any{
 		"name":        "Main",
-		"identity":    "person@example.com",
+		"identity_id": identityID,
 		"description": "Primary persona",
 	})
 	if resp.StatusCode != 201 {
 		t.Fatalf("persona create: %d %v", resp.StatusCode, body)
 	}
 	personaID, _ := body["id"].(string)
-	if personaID == "" {
-		t.Fatalf("persona create: no id in %v", body)
+	if personaID == "" || body["identity"] != "person@example.com" {
+		t.Fatalf("persona create: %v", body)
 	}
 
-	// Empty identity becomes null.
-	resp, body = c.do("POST", "/api/personas", map[string]any{
-		"name":     "Anon",
-		"identity": "  ",
-	})
+	// A persona can have no identity at all.
+	resp, body = c.do("POST", "/api/personas", map[string]any{"name": "Anon"})
 	if resp.StatusCode != 201 {
-		t.Fatalf("persona create (empty identity): %d %v", resp.StatusCode, body)
+		t.Fatalf("persona create (no identity): %d %v", resp.StatusCode, body)
 	}
 	if body["identity"] != nil {
-		t.Fatalf("empty identity should be null, got %v", body["identity"])
+		t.Fatalf("persona without identity should be null, got %v", body["identity"])
+	}
+
+	// Raw identity strings are rejected — no identity minting from a persona.
+	resp, body = c.do("POST", "/api/personas", map[string]any{
+		"name": "Manual", "identity": "person@example.com",
+	})
+	if resp.StatusCode != 400 {
+		t.Fatalf("raw persona identity: want 400, got %d %v", resp.StatusCode, body)
 	}
 
 	resp, body = c.do("GET", "/api/personas", nil)
@@ -214,18 +226,22 @@ func TestAccountPhase1(t *testing.T) {
 	if resp.StatusCode != 201 {
 		t.Fatalf("other register: %d", resp.StatusCode)
 	}
-	resp, body = other.do("POST", "/api/personas", map[string]any{
-		"name":     "Squatter",
-		"identity": "person@example.com",
-	})
+	resp, body = other.do("POST", "/api/me/identities", map[string]string{"value": "person@example.com"})
 	if resp.StatusCode != 201 {
 		t.Fatalf("pending identity claim: want 201, got %d %v", resp.StatusCode, body)
 	}
+	otherIdentityID := body["id"].(string)
+	resp, body = other.do("POST", "/api/personas", map[string]any{
+		"name": "Squatter", "identity_id": otherIdentityID,
+	})
+	if resp.StatusCode != 201 {
+		t.Fatalf("other persona with pending identity: want 201, got %d %v", resp.StatusCode, body)
+	}
 
-	// PATCH: rename + clear identity (empty string clears).
+	// PATCH: rename + clear the identity pointer (empty string clears).
 	resp, body = c.do("PATCH", "/api/personas/"+personaID, map[string]any{
-		"name":     "Renamed",
-		"identity": "",
+		"name":        "Renamed",
+		"identity_id": "",
 	})
 	if resp.StatusCode != 200 {
 		t.Fatalf("persona update: %d %v", resp.StatusCode, body)

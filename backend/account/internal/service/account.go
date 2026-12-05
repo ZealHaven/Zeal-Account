@@ -24,6 +24,9 @@ var (
 	ErrWrongPassword   = errors.New("current password is incorrect")
 	ErrNoRecoveryCodes = errors.New("account has no unused recovery codes")
 	ErrBadRecoveryCode = errors.New("recovery code is invalid or already used")
+	// ErrPasswordAlreadySet guards the add-a-password path: accounts that
+	// already have one must go through ChangePassword (current password).
+	ErrPasswordAlreadySet = errors.New("account already has a password")
 )
 
 var usernameRe = regexp.MustCompile(`^[a-zA-Z0-9._-]{3,32}$`)
@@ -34,8 +37,10 @@ var ErrIdentityVerified = errors.New("identity is already verified by another ac
 
 // Identity verification failures.
 var (
-	ErrNoIdentity      = errors.New("persona has no identity to verify")
 	ErrAlreadyVerified = errors.New("identity is already verified for this account")
+	// ErrProviderIdentity blocks email-OTP against a provider-backed
+	// identity: Google identities are verified by Google, not by OTP.
+	ErrProviderIdentity = errors.New("this identity comes from Google; manage it with Google")
 )
 
 const (
@@ -104,7 +109,8 @@ func (s *Account) Authenticate(ctx context.Context, username, pass string) (mode
 		}
 		return model.Account{}, err
 	}
-	if len(pass) > maxPasswordLen {
+	if len(pass) > maxPasswordLen || acct.PasswordHash == "" {
+		// Google-only accounts have no password credential.
 		return model.Account{}, password.ErrMismatch
 	}
 	if err := password.Verify(pass, acct.PasswordHash); err != nil {
@@ -146,6 +152,36 @@ func (s *Account) ChangePassword(ctx context.Context, id uuid.UUID, current, nex
 	s.NotifySecurity(ctx, id, model.NotifyPasswordChanged,
 		"Password changed", "Your account password was changed.")
 	return nil
+}
+
+// SetPassword adds a password to an account that has none (e.g. Google-only).
+// Recovery codes are issued at the same time and returned plaintext once: they
+// are the account's fallback when the upstream provider is unavailable.
+func (s *Account) SetPassword(ctx context.Context, id uuid.UUID, next string) ([]string, error) {
+	if err := checkPassword(next); err != nil {
+		return nil, err
+	}
+	hash, err := password.Hash(next)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := s.accounts.SetPasswordIfEmpty(ctx, id, hash)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, ErrPasswordAlreadySet
+	}
+	codes, hashes, err := generateRecoveryCodes(recoveryCodeCount)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.recovery.ReplaceForAccount(ctx, id, hashes); err != nil {
+		return nil, err
+	}
+	s.NotifySecurity(ctx, id, model.NotifyPasswordChanged,
+		"Password set", "A password and recovery codes were added to your account.")
+	return codes, nil
 }
 
 // ResetPassword consumes a recovery code and sets a new password.
@@ -198,43 +234,33 @@ func (s *Account) Get(ctx context.Context, id uuid.UUID) (model.Account, error) 
 	return s.accounts.Get(ctx, id)
 }
 
+// HasPassword reports whether the account can sign in with a password.
+func (s *Account) HasPassword(ctx context.Context, id uuid.UUID) (bool, error) {
+	return s.accounts.HasPassword(ctx, id)
+}
+
 // --- personas ---------------------------------------------------------------
 
-// CreatePersona creates a persona. Identities are claim-then-verify:
-// pending claims collide freely, but a VERIFIED identity is exclusive to
-// its account. A new claim is registered alongside the persona.
-func (s *Account) CreatePersona(ctx context.Context, accountID uuid.UUID, name string, identity, description *string) (model.Persona, error) {
+// CreatePersona creates a persona. Identities are account-owned: the persona
+// may only point at one the account already has (identity_id). Creating or
+// verifying identities happens in Settings, never here.
+func (s *Account) CreatePersona(ctx context.Context, accountID uuid.UUID, name string, description *string, identityID *uuid.UUID) (model.Persona, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > maxPersonaNameLen {
 		return model.Persona{}, ErrInvalidName
 	}
-	identity, err := cleanIdentity(identity)
+	description, err := cleanDescription(description)
 	if err != nil {
 		return model.Persona{}, err
 	}
-	description, err = cleanDescription(description)
-	if err != nil {
-		return model.Persona{}, err
-	}
-	if identity != nil {
-		exclusive, err := s.identityExclusiveToOther(ctx, *identity, accountID)
+	if identityID != nil {
+		claim, err := s.claims.GetForAccount(ctx, *identityID, accountID)
 		if err != nil {
 			return model.Persona{}, err
 		}
-		if exclusive {
-			return model.Persona{}, ErrIdentityVerified
-		}
+		identityID = &claim.ID
 	}
-	p, err := s.personas.Create(ctx, accountID, name, identity, description)
-	if err != nil {
-		return model.Persona{}, err
-	}
-	if identity != nil {
-		if err := s.claims.Claim(ctx, *identity, accountID); err != nil {
-			return model.Persona{}, err
-		}
-	}
-	return p, nil
+	return s.personas.Create(ctx, accountID, name, identityID, description)
 }
 
 // ListPersonas returns the account's personas.
@@ -253,11 +279,19 @@ func (s *Account) ClaimStatus(ctx context.Context, identity string, accountID uu
 	return s.claims.Status(ctx, identity, accountID)
 }
 
-// UpdatePersona patches one persona the account owns. A present-but-empty
-// identity clears the field; an absent (nil) identity leaves it unchanged.
-// Setting a new identity follows claim-then-verify: pending claims may
-// collide, verified identities are exclusive.
-func (s *Account) UpdatePersona(ctx context.Context, id, accountID uuid.UUID, name, identity, description *string) (model.Persona, error) {
+// ListIdentities returns the account-owned PII claims (personas point at these).
+func (s *Account) ListIdentities(ctx context.Context, accountID uuid.UUID) ([]model.AccountIdentity, error) {
+	return s.claims.ListByAccount(ctx, accountID)
+}
+
+// GetIdentity returns one identity the account owns.
+func (s *Account) GetIdentity(ctx context.Context, id, accountID uuid.UUID) (model.AccountIdentity, error) {
+	return s.claims.GetForAccount(ctx, id, accountID)
+}
+
+// UpdatePersona patches one persona the account owns. writeIdentityID=false
+// leaves the pointer unchanged; true points it at identityID (nil clears).
+func (s *Account) UpdatePersona(ctx context.Context, id, accountID uuid.UUID, name, description *string, identityID *uuid.UUID, writeIdentityID bool) (model.Persona, error) {
 	if name != nil {
 		trimmed := strings.TrimSpace(*name)
 		if trimmed == "" || len(trimmed) > maxPersonaNameLen {
@@ -266,21 +300,12 @@ func (s *Account) UpdatePersona(ctx context.Context, id, accountID uuid.UUID, na
 		name = &trimmed
 	}
 	var err error
-	writeIdentity := identity != nil
-	if identity != nil {
-		identity, err = cleanIdentity(identity)
+	if writeIdentityID && identityID != nil {
+		claim, err := s.claims.GetForAccount(ctx, *identityID, accountID)
 		if err != nil {
 			return model.Persona{}, err
 		}
-		if identity != nil {
-			exclusive, err := s.identityExclusiveToOther(ctx, *identity, accountID)
-			if err != nil {
-				return model.Persona{}, err
-			}
-			if exclusive {
-				return model.Persona{}, ErrIdentityVerified
-			}
-		}
+		identityID = &claim.ID
 	}
 	if description != nil {
 		description, err = cleanDescription(description)
@@ -288,17 +313,7 @@ func (s *Account) UpdatePersona(ctx context.Context, id, accountID uuid.UUID, na
 			return model.Persona{}, err
 		}
 	}
-	p, err := s.personas.Update(ctx, id, accountID, name, description, identity, writeIdentity)
-	if err != nil {
-		return model.Persona{}, err
-	}
-	// Keep the claim registry in step with the persona's identity.
-	if writeIdentity && p.Identity != nil {
-		if err := s.claims.Claim(ctx, *p.Identity, accountID); err != nil {
-			return model.Persona{}, err
-		}
-	}
-	return p, nil
+	return s.personas.Update(ctx, id, accountID, name, description, identityID, writeIdentityID)
 }
 
 // DeletePersona removes a persona owned by the account.
@@ -316,50 +331,6 @@ func (s *Account) identityExclusiveToOther(ctx context.Context, identity string,
 	return verified, nil
 }
 
-// RequestIdentityOTP starts verification: stores a fresh OTP on the
-// account's claim and returns the plaintext code plus the destination
-// address for email delivery. The persona must exist and carry the identity.
-func (s *Account) RequestIdentityOTP(ctx context.Context, accountID uuid.UUID, personaID uuid.UUID) (code, destination string, err error) {
-	p, err := s.personas.Get(ctx, personaID, accountID)
-	if err != nil {
-		return "", "", err
-	}
-	if p.Identity == nil || *p.Identity == "" {
-		return "", "", ErrNoIdentity
-	}
-	status, err := s.claims.Status(ctx, *p.Identity, accountID)
-	if err != nil {
-		return "", "", err
-	}
-	if status == repository.ClaimVerifiedByAccount {
-		return "", "", ErrAlreadyVerified
-	}
-	plain, hash, err := repository.HashOTP()
-	if err != nil {
-		return "", "", err
-	}
-	if err := s.claims.Claim(ctx, *p.Identity, accountID); err != nil {
-		return "", "", err
-	}
-	if err := s.claims.SetOTP(ctx, *p.Identity, accountID, hash); err != nil {
-		return "", "", err
-	}
-	return plain, *p.Identity, nil
-}
-
-// ConfirmIdentityOTP verifies the code, evicting losing claims (and
-// notifying their accounts) atomically.
-func (s *Account) ConfirmIdentityOTP(ctx context.Context, accountID uuid.UUID, personaID uuid.UUID, code string) (*repository.Eviction, error) {
-	p, err := s.personas.Get(ctx, personaID, accountID)
-	if err != nil {
-		return nil, err
-	}
-	if p.Identity == nil || *p.Identity == "" {
-		return nil, ErrNoIdentity
-	}
-	return s.claims.Verify(ctx, *p.Identity, accountID, strings.TrimSpace(code))
-}
-
 // NotifySecurity records an in-app security notification for the account.
 // Best-effort: a failed notification never fails the triggering op.
 func (s *Account) NotifySecurity(ctx context.Context, accountID uuid.UUID, typ, title, body string) {
@@ -373,21 +344,6 @@ func checkPassword(pass string) error {
 		return ErrInvalidPassword
 	}
 	return nil
-}
-
-// cleanIdentity trims and validates an optional identity; "" becomes nil.
-func cleanIdentity(identity *string) (*string, error) {
-	if identity == nil {
-		return nil, nil
-	}
-	v := strings.TrimSpace(*identity)
-	if v == "" {
-		return nil, nil
-	}
-	if len(v) > maxIdentityLen {
-		return nil, fmt.Errorf("identity must be at most %d characters", maxIdentityLen)
-	}
-	return &v, nil
 }
 
 // cleanDescription trims an optional description; "" becomes nil.

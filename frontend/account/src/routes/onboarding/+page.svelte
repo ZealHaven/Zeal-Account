@@ -1,12 +1,42 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError } from '../../lib/api';
 	import { Form, FormField, Button } from '@zeal-haven/design-system';
+	import { RecoveryCodes } from '@zeal-haven/design-system';
+	import type { AccountIdentity, MeResponse } from '../../lib/types';
 
 	let name = $state('');
-	let identity = $state('');
+	let identityID = $state('');
 	let description = $state('');
+	let identities = $state<AccountIdentity[]>([]);
+
+	// Google sign-up issues recovery codes once; they are shown before the
+	// first persona so the user can save their only fallback.
+	let pendingCodes = $state<string[] | null>(null);
+	let codesAck = $state(false);
+
+	// Identity belongs to the account and is created/verified in Settings.
+	// Prefer a verified identity; never let persona creation mint a new claim.
+	onMount(async () => {
+		try {
+			const me = await api<MeResponse>('/api/me');
+			identities = me.identities ?? [];
+			const chosen = identities.find((i) => i.status === 'verified') ?? identities[0];
+			if (chosen) identityID = chosen.id;
+		} catch {
+			// Persona can still be created without an identity.
+		}
+		if (page.url.searchParams.get('recovery') === '1') {
+			try {
+				const res = await api<{ recovery_codes: string[] }>('/api/me/recovery-codes/initial');
+				pendingCodes = res.recovery_codes;
+			} catch {
+				// Nothing pending (already collected or issued elsewhere).
+			}
+		}
+	});
 
 	let errors = $state<{ name?: string }>({});
 	let submitting = $state(false);
@@ -50,7 +80,7 @@
 				method: 'POST',
 				body: {
 					name: name.trim(),
-					identity: identity.trim() || undefined,
+					identity_id: identityID || undefined,
 					description: description.trim() || undefined
 				}
 			});
@@ -65,17 +95,48 @@
 
 <div class="auth">
 	<div class="auth-card">
-		<h1>Create your first persona</h1>
-		<p class="sub">A persona is the identity products see. You can create more later.</p>
-		<Form onsubmit={submit} {...({ onfocusout: handleBlur } as any)}>
-			<FormField id="name" label="Name" bind:value={name} error={errors.name} autocomplete="name" />
-			<FormField
-				id="identity"
-				label="Identity (optional)"
-				bind:value={identity}
-				placeholder="email, phone, handle…"
+		{#if pendingCodes}
+			<h1>Save your recovery codes</h1>
+			<p class="sub">Ten one-time codes — each resets your password once.</p>
+			<RecoveryCodes
+				codes={pendingCodes}
+				bind:acknowledged={codesAck}
+				warning="You cannot view these codes again after leaving this page — save them now"
 			/>
-			<p class="hint">Pending claims may collide — the first account to verify owns the identity.</p>
+			<div class="btn-row">
+				<Button
+					type="button"
+					variant="primary"
+					class="w-full"
+					disabled={!codesAck}
+					onclick={() => {
+						pendingCodes = null;
+						codesAck = false;
+					}}
+				>
+					Continue
+				</Button>
+			</div>
+		{:else}
+			<h1>Create your first persona</h1>
+			<p class="sub">A persona is the identity products see. You can create more later.</p>
+			<Form onsubmit={submit} {...({ onfocusout: handleBlur } as any)}>
+			<FormField id="name" label="Name" bind:value={name} error={errors.name} autocomplete="name" />
+			<div class="field">
+				<label class="label" for="identity">Identity</label>
+				<select id="identity" class="input" bind:value={identityID}>
+					<option value="">No identity</option>
+					{#each identities as identity (identity.id)}
+						<option value={identity.id}>
+							{identity.value} ({identity.status})
+						</option>
+					{/each}
+				</select>
+			</div>
+			<p class="hint">
+				Identities are added and verified in <a href="/settings">Settings</a>. You can create
+				the persona without one.
+			</p>
 			<FormField
 				id="description"
 				label="Description (optional)"
@@ -95,6 +156,7 @@
 				{submitting ? 'Creating…' : 'Create persona'}
 			</Button>
 		</Form>
+		{/if}
 	</div>
 </div>
 

@@ -61,7 +61,7 @@ the fosite integration).
 
 ## Conventions
 
-- Follow the file/module structure in the plan (`docs/plans/1-mvp.md`):
+- Follow the file/module structure in the plan (`docs/plans/archived/1-mvp.md`):
   `cmd/`, `internal/{config,db,handler,repository,service,oidc}`.
 - Frontend routes mirror intent: `/register`, `/login`, `/onboarding`
   (first persona), `/persona/select` (SSO picker), `/settings`.
@@ -74,7 +74,7 @@ the fosite integration).
 ## Docs
 
 - Requirements, data model, OIDC design, and phase plan:
-  `docs/plans/1-mvp.md` — keep it updated when decisions change; record
+  `docs/plans/archived/1-mvp.md` — keep it updated when decisions change; record
   deviations there, don't silently diverge.
 - README.md is the human-facing overview; keep the two in sync at a high
   level.
@@ -83,7 +83,7 @@ the fosite integration).
 
 ## Product decisions (locked)
 
-Resolved in `docs/plans/1-mvp.md` §9 — follow these, don't re-litigate:
+Resolved in `docs/plans/archived/1-mvp.md` §9 — follow these, don't re-litigate:
 
 - **Forgot password = recovery codes** (generated at registration, hashed,
   single-use, regenerable). No email exists, so no email reset. Optional
@@ -102,3 +102,7 @@ Resolved in `docs/plans/1-mvp.md` §9 — follow these, don't re-litigate:
 - **Issuer:** `https://account.zealhaven.id`; first deploy target
   staging (ssh alias comes from `STAGING_HOST` in `.env`, never
   committed).
+- **Google sign-in / account-first identity:** `docs/plans/3-google-login.md`
+  (2026-12-01). Identity is account-owned; personas point at it via
+  `identity_id` (text is a snapshot). A Google-verified email matching an
+  existing verified identity signs into that account — no second account.

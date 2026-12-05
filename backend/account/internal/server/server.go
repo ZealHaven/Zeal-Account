@@ -16,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"account/backend/account/internal/flash"
+	"account/backend/account/internal/google"
 	"account/backend/account/internal/handler"
 	"account/backend/account/internal/issuer"
 	"account/backend/account/internal/mailer"
@@ -27,16 +29,24 @@ import (
 
 // Deps are the infrastructure handles the router needs.
 type Deps struct {
-	FrontendURL       string
-	Pool              *pgxpool.Pool
-	RDB               *redis.Client
-	Secure            bool
-	Issuer            string
-	KeyEncHex         string
-	GlobalSecret      string
-	SMTP              mailer.Config
+	FrontendURL  string
+	Pool         *pgxpool.Pool
+	RDB          *redis.Client
+	Secure       bool
+	Issuer       string
+	KeyEncHex    string
+	GlobalSecret string
+	SMTP         mailer.Config
+	Google       google.Config
+	// GoogleProvider overrides the upstream client (tests inject a fake).
+	// When nil, a real Google client is built from Google.
+	GoogleProvider    google.Provider
 	Log               *slog.Logger
 	RateLimitsEnabled bool
+	// Deletion, when supplied, shares the purge worker's service instance.
+	// DeleteGrace is used to build one when Deletion is nil (e.g. tests).
+	Deletion    *service.Deletion
+	DeleteGrace time.Duration
 }
 
 // New builds the root handler. FrontendURL may be empty, in which case
@@ -49,10 +59,7 @@ func New(d Deps) (http.Handler, error) {
 	r.Use(middleware.Recoverer)
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			iss := issuer.ForRequest(r)
-			if iss == "" {
-				iss = d.Issuer
-			}
+			iss := issuer.Resolve(r, d.Issuer)
 			next.ServeHTTP(w, r.WithContext(issuer.WithIssuer(r.Context(), iss)))
 		})
 	})
@@ -63,15 +70,22 @@ func New(d Deps) (http.Handler, error) {
 	personaRepo := repository.NewPersona(d.Pool)
 	recoveryRepo := repository.NewRecoveryCode(d.Pool)
 	claimRepo := repository.NewIdentityClaim(d.Pool)
+	authRepo := repository.NewAuthMethod(d.Pool)
 	notifyRepo := repository.NewNotification(d.Pool)
 	orgRepo := repository.NewOrganization(d.Pool)
 	clientRepo := repository.NewClient(d.Pool)
 	svc := service.NewAccount(accounts, personaRepo, recoveryRepo, claimRepo, notifyRepo)
+	googleSvc := service.NewGoogle(accounts, authRepo, claimRepo, recoveryRepo)
 	orgSvc := service.NewOrganizationService(orgRepo, accounts, clientRepo)
 	sessions := session.New(d.RDB, d.Secure)
 	mail := mailer.New(d.SMTP, d.Log)
 
+	upstream := d.GoogleProvider
+	if upstream == nil {
+		upstream = google.New(d.Google)
+	}
 	authH := handler.NewAuth(svc, sessions, d.Log)
+	googleH := handler.NewGoogle(upstream, googleSvc, sessions, flash.New(d.RDB, 30*time.Minute), d.Secure, d.Log)
 	personaH := handler.NewPersona(svc, sessions, d.Log)
 	identityH := handler.NewIdentity(svc, sessions, mail, d.Log)
 	notifyH := handler.NewNotify(notifyRepo, sessions, d.Log)
@@ -79,6 +93,13 @@ func New(d Deps) (http.Handler, error) {
 	limiter := handler.NewRateLimiter(d.RDB, d.RateLimitsEnabled)
 
 	// --- OIDC provider -------------------------------------------------------
+	store := oidc.NewStorage(d.Pool)
+	deletionSvc := d.Deletion
+	if deletionSvc == nil {
+		deletionSvc = service.NewDeletion(accounts, d.DeleteGrace)
+	}
+	deletionH := handler.NewDeletion(deletionSvc, sessions, store.RevokeAllForAccount, d.Log)
+
 	keys, err := oidc.NewKeyService(d.Pool, d.KeyEncHex)
 	if err != nil {
 		return nil, err
@@ -113,17 +134,28 @@ func New(d Deps) (http.Handler, error) {
 		api.With(limiter.Protect("forgot", 10, time.Hour)).Post("/auth/forgot-password", authH.ForgotPassword)
 		api.With(limiter.Protect("reset", 10, time.Hour)).Post("/auth/reset-password", authH.ResetPassword)
 
+		// --- Google sign-in (Account as an upstream OIDC client) -------------
+		api.Get("/auth/google/status", googleH.Status)
+		api.With(limiter.Protect("google-start", 10, time.Hour)).Get("/auth/google/start", googleH.Start)
+		api.With(limiter.Protect("google-callback", 20, time.Hour)).Get("/auth/google/callback", googleH.Callback)
+
 		api.Get("/me", authH.Me)
+		api.Get("/me/identities", authH.Identities)
+		api.Post("/me/identities", identityH.Add)
+		api.Delete("/me/identities/{id}", identityH.Delete)
+		api.With(limiter.Protect("identity-otp", 10, time.Hour)).Post("/me/identities/{id}/verify", identityH.RequestByID)
+		api.Post("/me/identities/{id}/confirm", identityH.ConfirmByID)
+		api.Get("/me/auth-methods", googleH.Methods)
 		api.Patch("/me", authH.ChangeUsername)
 		api.With(limiter.Protect("password", 10, time.Hour)).Post("/me/password", authH.ChangePassword)
 		api.Post("/me/recovery-codes", authH.RegenerateRecoveryCodes)
+		api.Get("/me/recovery-codes/initial", googleH.PendingRecoveryCodes)
+		api.With(limiter.Protect("account-delete", 5, time.Hour)).Delete("/me", deletionH.DeleteAccount)
 
 		api.Get("/personas", personaH.List)
 		api.Post("/personas", personaH.Create)
 		api.Patch("/personas/{id}", personaH.Update)
 		api.Delete("/personas/{id}", personaH.Delete)
-		api.With(limiter.Protect("identity-otp", 10, time.Hour)).Post("/personas/{id}/identity/verify", identityH.Request)
-		api.Post("/personas/{id}/identity/confirm", identityH.Confirm)
 
 		api.Get("/notifications", notifyH.List)
 		// Static path before {id}/read so "unread-count" isn't parsed as a UUID.

@@ -39,6 +39,7 @@ func (h *Auth) Register(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	res.Account.HasPassword = true
 	if err := h.sessions.Create(w, r.Context(), res.Account.ID); err != nil {
 		h.log.Error("session create", "err", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
@@ -63,6 +64,7 @@ func (h *Auth) Login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid username or password"})
 		return
 	}
+	acct.HasPassword = true // proven by successful username/password auth
 	if err := h.sessions.Create(w, r.Context(), acct.ID); err != nil {
 		h.log.Error("session create", "err", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
@@ -74,9 +76,19 @@ func (h *Auth) Login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 		return
 	}
+	identities, err := h.svc.ListIdentities(r.Context(), acct.ID)
+	if err != nil {
+		h.log.Error("list identities", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return
+	}
+	if identities == nil {
+		identities = []model.AccountIdentity{}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"account":  acct,
-		"personas": personas,
+		"account":    acct,
+		"personas":   personas,
+		"identities": identities,
 	})
 }
 
@@ -103,10 +115,39 @@ func (h *Auth) Me(w http.ResponseWriter, r *http.Request) {
 	if personas == nil {
 		personas = []model.Persona{}
 	}
+	identities, err := h.svc.ListIdentities(r.Context(), acct.ID)
+	if err != nil {
+		h.log.Error("list identities", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return
+	}
+	if identities == nil {
+		identities = []model.AccountIdentity{}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"account":  acct,
-		"personas": personas,
+		"account":    acct,
+		"personas":   personas,
+		"identities": identities,
 	})
+}
+
+// Identities GET /api/me/identities — account-owned PII claims that personas
+// can point at.
+func (h *Auth) Identities(w http.ResponseWriter, r *http.Request) {
+	acct, err := h.account(w, r)
+	if err != nil {
+		return
+	}
+	identities, err := h.svc.ListIdentities(r.Context(), acct.ID)
+	if err != nil {
+		h.log.Error("list identities", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return
+	}
+	if identities == nil {
+		identities = []model.AccountIdentity{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"identities": identities})
 }
 
 // ChangeUsername PATCH /api/me
@@ -147,6 +188,23 @@ func (h *Auth) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return
+	}
+	has, err := h.svc.HasPassword(r.Context(), acct.ID)
+	if err != nil {
+		h.log.Error("has password", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return
+	}
+	if !has {
+		// Google-only account: no current password to prove. Setting one
+		// also issues the account's first recovery codes.
+		codes, err := h.svc.SetPassword(r.Context(), acct.ID, body.NewPassword)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"recovery_codes": codes})
 		return
 	}
 	if err := h.svc.ChangePassword(r.Context(), acct.ID, body.CurrentPassword, body.NewPassword); err != nil {
@@ -215,5 +273,12 @@ func (h *Auth) account(w http.ResponseWriter, r *http.Request) (model.Account, e
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 		return model.Account{}, err
 	}
+	has, err := h.svc.HasPassword(r.Context(), acct.ID)
+	if err != nil {
+		h.log.Error("has password", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return model.Account{}, err
+	}
+	acct.HasPassword = has
 	return acct, nil
 }

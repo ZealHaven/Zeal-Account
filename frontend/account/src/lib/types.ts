@@ -1,16 +1,42 @@
 export type Account = {
 	id: string;
 	username: string;
+	has_password?: boolean;
 	created_at: string;
+	purge_at?: string;
 };
 
 export type Persona = {
 	id: string;
 	name: string;
+	identity_id: string | null;
 	identity: string | null;
+	identity_verified: boolean;
 	description: string | null;
 	created_at: string;
 	updated_at: string;
+};
+
+// PII owned by the account first; personas point at one of these rows.
+export type AccountIdentity = {
+	id: string;
+	value: string;
+	source: 'manual' | 'google';
+	status: 'pending' | 'verified';
+	verified_by?: 'otp' | 'provider';
+	verified_at?: string;
+	auth_method_id?: string;
+	created_at: string;
+};
+
+export type AuthMethod = {
+	id: string;
+	provider: 'password' | 'google';
+	provider_subject?: string;
+	email?: string;
+	email_verified: boolean;
+	last_used_at?: string;
+	created_at: string;
 };
 
 export type RecoveryCodesResponse = {
@@ -20,11 +46,14 @@ export type RecoveryCodesResponse = {
 export type MeResponse = {
 	account: Account;
 	personas: Persona[];
+	identities: AccountIdentity[];
+	auth_methods?: AuthMethod[];
 };
 
 export type LoginResponse = {
 	account: Account;
 	personas: Persona[];
+	identities: AccountIdentity[];
 };
 
 export type PersonasResponse = {

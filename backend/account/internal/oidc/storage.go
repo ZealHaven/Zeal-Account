@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/ory/fosite"
@@ -108,6 +109,40 @@ func hashToken(token string) string {
 	return fmt.Sprintf("%x", h)
 }
 
+// sessionAccountActive is defense in depth for stored tokens/codes: a
+// request carrying a zeal_account_id must still belong to an active
+// account. Requests without one predate the claim and remain valid.
+func (s *Storage) sessionAccountActive(ctx context.Context, sessionData json.RawMessage) (bool, error) {
+	if len(sessionData) == 0 {
+		return true, nil
+	}
+	var payload struct {
+		Extra map[string]json.RawMessage `json:"extra"`
+	}
+	if err := json.Unmarshal(sessionData, &payload); err != nil {
+		return true, nil // malformed extras: let the normal validation decide
+	}
+	raw, ok := payload.Extra["zeal_account_id"]
+	if !ok {
+		return true, nil
+	}
+	var rawID string
+	if err := json.Unmarshal(raw, &rawID); err != nil || rawID == "" {
+		return true, nil
+	}
+	accountID, err := uuid.Parse(rawID)
+	if err != nil {
+		return true, nil // unrecognised claim: keep backwards compatibility
+	}
+	var active bool
+	if err := s.db.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM accounts WHERE id = $1 AND deleted_at IS NULL)
+	`, accountID).Scan(&active); err != nil {
+		return false, fmt.Errorf("account active check: %w", err)
+	}
+	return active, nil
+}
+
 func (s *Storage) storeRequest(ctx context.Context, key string, req fosite.Requester) error {
 	sr := requestToStored(req)
 	if req.GetSession() != nil {
@@ -140,6 +175,13 @@ func (s *Storage) getRequest(ctx context.Context, key string, session fosite.Ses
 	var sr storedRequest
 	if err := json.Unmarshal(data, &sr); err != nil {
 		return nil, fmt.Errorf("unmarshal: %w", err)
+	}
+	active, err := s.sessionAccountActive(ctx, sr.SessionData)
+	if err != nil {
+		return nil, err
+	}
+	if !active {
+		return nil, fosite.ErrNotFound
 	}
 	if sr.Client == nil {
 		sr.Client = &fosite.DefaultClient{}
@@ -285,6 +327,13 @@ func (s *Storage) GetAuthorizeCodeSession(ctx context.Context, code string, sess
 	if err := json.Unmarshal(data, &sr); err != nil {
 		return nil, fmt.Errorf("unmarshal: %w", err)
 	}
+	active, err := s.sessionAccountActive(ctx, sr.SessionData)
+	if err != nil {
+		return nil, err
+	}
+	if !active {
+		return nil, fosite.ErrNotFound
+	}
 	if sr.Client == nil {
 		sr.Client = &fosite.DefaultClient{}
 	}
@@ -361,6 +410,13 @@ func (s *Storage) GetRefreshTokenSession(ctx context.Context, signature string, 
 	if err := json.Unmarshal(data, &sr); err != nil {
 		return nil, fmt.Errorf("unmarshal: %w", err)
 	}
+	active, err := s.sessionAccountActive(ctx, sr.SessionData)
+	if err != nil {
+		return nil, err
+	}
+	if !active {
+		return nil, fosite.ErrNotFound
+	}
 	if sr.Client == nil {
 		sr.Client = &fosite.DefaultClient{}
 	}
@@ -401,6 +457,48 @@ func (s *Storage) RevokeAccessToken(ctx context.Context, requestID string) error
 		DELETE FROM fosite_requests
 		WHERE key LIKE 'accesstoken:%' AND data::jsonb->>'id' = $1
 	`, requestID)
+	return nil
+}
+
+// RevokeAllForAccount revokes every stored request and access token tied
+// to an account (authorize codes, access/refresh sessions, OIDC state).
+// One read collects the request ids; two writes then revoke and remove them.
+func (s *Storage) RevokeAllForAccount(ctx context.Context, accountID uuid.UUID) error {
+	rows, err := s.db.Query(ctx, `
+		SELECT DISTINCT data->>'id'
+		FROM fosite_requests
+		WHERE data->'session_data'->'extra'->>'zeal_account_id' = $1
+		  AND data->>'id' IS NOT NULL
+	`, accountID.String())
+	if err != nil {
+		return fmt.Errorf("revoke account list: %w", err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return fmt.Errorf("revoke account scan: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("revoke account rows: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil // no tokens to revoke
+	}
+	if _, err := s.db.Exec(ctx, `
+		UPDATE oauth_access_tokens SET revoked_at = now()
+		WHERE request_id = ANY($1) AND revoked_at IS NULL
+	`, ids); err != nil {
+		return fmt.Errorf("revoke account tokens: %w", err)
+	}
+	if _, err := s.db.Exec(ctx, `
+		DELETE FROM fosite_requests WHERE data->>'id' = ANY($1)
+	`, ids); err != nil {
+		return fmt.Errorf("revoke account requests: %w", err)
+	}
 	return nil
 }
 

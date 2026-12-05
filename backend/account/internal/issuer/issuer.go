@@ -5,7 +5,9 @@ package issuer
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -33,6 +35,31 @@ func ForRequest(r *http.Request) string {
 		return ""
 	}
 	return ForHost(r.Host)
+}
+
+// Resolve returns the issuer for a request: the canonical mapping when the
+// request arrives on the origin it describes, otherwise the configured
+// issuer. A request carrying an explicit port that differs from the mapped
+// issuer's port is an ephemeral origin (httptest servers, proxied dev ports),
+// so the configured issuer is authoritative — otherwise a test server on a
+// random port would advertise the hardcoded :8082 URL.
+func Resolve(r *http.Request, configured string) string {
+	mapped := ForRequest(r)
+	if mapped == "" || configured == "" {
+		if mapped != "" {
+			return mapped
+		}
+		return configured
+	}
+	_, reqPort, err := net.SplitHostPort(r.Host)
+	if err != nil || reqPort == "" {
+		return mapped
+	}
+	mappedURL, err := url.Parse(mapped)
+	if err != nil || mappedURL.Port() == reqPort {
+		return mapped
+	}
+	return configured
 }
 
 // WithIssuer stores iss in ctx.

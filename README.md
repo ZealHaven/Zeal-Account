@@ -40,6 +40,14 @@ show up there.
 ## How it works (product POV)
 
 - Zeal Account is an **OIDC provider** (authorization code + PKCE).
+- Accounts can sign in with **username + password** or **Google** (upstream
+  OIDC; disabled unless `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are set).
+  Identity (PII) is **account-owned** and canonicalized to lowercase/trimmed;
+  a persona points at one of the account's identities. `sub` in issued tokens
+  remains the Persona ID. Google-only accounts can add a password from
+  Settings (no current password required), which also issues recovery codes.
+  Deleting a Google-backed identity unlinks Google sign-in; deleted identities
+  are never re-created automatically.
 - Products integrate with standard OIDC client libraries.
 - **Integrating a product?** Follow [`docs/integration.md`](docs/integration.md)
   — client registration, redirect setup, JWKS validation, persona claims,
@@ -66,14 +74,18 @@ show up there.
 |---|---|---|
 | POST | `/api/auth/register` | create account (username, password) → session |
 | POST | `/api/auth/login` | username + password → session |
+| GET | `/api/auth/google/status` · `/api/auth/google/start` · `/api/auth/google/callback` | Google sign-in (start honors `next`; `mode=link` from Settings) |
 | POST | `/api/auth/logout` | clear session |
-| GET | `/api/me` | current account + personas |
+| GET | `/api/me` | current account + personas + identities |
 | PATCH | `/api/me` | change username |
 | POST | `/api/me/password` | change password |
 | POST | `/api/auth/forgot-password` · `/api/auth/reset-password` | recovery-code reset |
 | POST | `/api/me/recovery-codes` | regenerate recovery codes |
-| GET/POST | `/api/personas` · PATCH `/api/personas/{id}` | persona CRUD |
-| POST | `/api/personas/{id}/identity/verify` · `/confirm` | email-OTP identity verification |
+| GET | `/api/me/recovery-codes/initial` | one-time recovery codes issued by a Google sign-up |
+| GET/POST/DELETE | `/api/me/identities` · `/api/me/identities/{id}` | account-owned identities (add / list / remove) |
+| POST | `/api/me/identities/{id}/verify` · `/confirm` | email-OTP identity verification |
+| GET | `/api/me/auth-methods` | linked sign-in methods |
+| GET/POST | `/api/personas` · PATCH `/api/personas/{id}` | persona CRUD (`identity_id` only; identities are managed in Settings) |
 | GET | `/api/notifications` · `unread-count` · mark-read | in-app notifications |
 | POST | `/api/oidc/persona-select` | SSO persona picker callback |
 
@@ -117,7 +129,7 @@ just nginx
 
 ## Documentation
 
-- [`docs/plans/1-mvp.md`](docs/plans/1-mvp.md) — full requirements, data
+- [`docs/plans/archived/1-mvp.md`](docs/plans/archived/1-mvp.md) — full requirements, data
   model, OIDC design, and phased implementation plan
 - [`docs/integration.md`](docs/integration.md) — guide for Zeal products
   integrating as OIDC clients (the phase 4 deliverable)
@@ -143,7 +155,11 @@ deployed to staging, 2026-11-04): systemd user units
 behind the existing Cloudflare Tunnel; PKCE (S256) mandatory,
 full authorization-code + PKCE loop verified end-to-end against staging.
 Issuer: `https://account.zealhaven.id`. See
-[`docs/plans/1-mvp.md`](docs/plans/1-mvp.md).
+[`docs/plans/archived/1-mvp.md`](docs/plans/archived/1-mvp.md).
+
+Account deletion is available in `/settings`: it signs the account out and
+revokes all tokens immediately, then permanently purges the account after a
+30-day grace window. See [`docs/plans/2-account-deletion.md`](docs/plans/2-account-deletion.md).
 
 Remaining for phase 6 (hardening): backups, SMTP for identity-OTP email,
 TOTP MFA, portal-side persona changer, production deploy.

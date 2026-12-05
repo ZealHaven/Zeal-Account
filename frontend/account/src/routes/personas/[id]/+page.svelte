@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { api, ApiError, redirectIfLoggedOut } from '../../../lib/api';
 	import { FormField, Button, LinkButton, Modal } from '@zeal-haven/design-system';
-	import type { Persona, PersonasResponse } from '../../../lib/types';
+	import type { AccountIdentity, Persona, PersonasResponse } from '../../../lib/types';
 
 	let id = $derived(page.params.id);
 
@@ -12,12 +12,14 @@
 	let error = $state('');
 	let notFound = $state(false);
 	let persona = $state<Persona | null>(null);
+	let identities = $state<AccountIdentity[]>([]);
 
 	let name = $state('');
-	let identity = $state('');
+	// '' = no identity; otherwise an account identity row ID.
+	let identityID = $state('');
 	let description = $state('');
 
-	let original = $state<{ name: string; identity: string; description: string } | null>(null);
+	let original = $state<{ name: string; identityID: string; description: string } | null>(null);
 
 	let saving = $state(false);
 	let saveError = $state('');
@@ -29,18 +31,13 @@
 	let deleting = $state(false);
 	let deleteError = $state('');
 
-	let identityVerified = $state(false);
-	let verifyLoading = $state(false);
-	let verifyError = $state('');
-	let codeRequested = $state(false);
-	let code = $state('');
-	let codeError = $state('');
-	let confirming = $state(false);
-	let confirmResult = $state<{ evicted_accounts: number; cleared_personas: number } | null>(null);
-
 	onMount(async () => {
 		try {
-			const res = await api<PersonasResponse>('/api/personas');
+			const [res, me] = await Promise.all([
+				api<PersonasResponse>('/api/personas'),
+				api<{ identities: AccountIdentity[] }>('/api/me/identities')
+			]);
+			identities = me.identities ?? [];
 			const found = res.personas.find((p) => p.id === id);
 			if (!found) {
 				notFound = true;
@@ -48,9 +45,13 @@
 			}
 			persona = found;
 			name = found.name;
-			identity = found.identity ?? '';
+			identityID = found.identity_id ?? '';
 			description = found.description ?? '';
-			original = { name: found.name, identity: found.identity ?? '', description: found.description ?? '' };
+			original = {
+				name: found.name,
+				identityID: found.identity_id ?? '',
+				description: found.description ?? ''
+			};
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 401) {
 				redirectIfLoggedOut(err, `/personas/${id}`);
@@ -93,10 +94,12 @@
 		saveError = '';
 		saved = false;
 
-		const patch: Record<string, string | null> = {};
+		const patch: Record<string, string> = {};
 		if (name.trim() !== original.name) patch.name = name.trim();
-		if (identity.trim() !== original.identity) patch.identity = identity.trim() || null;
-		if (description.trim() !== original.description) patch.description = description.trim() || null;
+		// Empty string explicitly clears the pointer; identities themselves
+		// are created/verified in Settings.
+		if (identityID !== original.identityID) patch.identity_id = identityID;
+		if (description.trim() !== original.description) patch.description = description.trim();
 
 		if (Object.keys(patch).length === 0) {
 			saved = true;
@@ -111,64 +114,18 @@
 			});
 			persona = updated;
 			name = updated.name;
-			identity = updated.identity ?? '';
+			identityID = updated.identity_id ?? '';
 			description = updated.description ?? '';
-			original = { name: updated.name, identity: updated.identity ?? '', description: updated.description ?? '' };
+			original = {
+				name: updated.name,
+				identityID: updated.identity_id ?? '',
+				description: updated.description ?? ''
+			};
 			saved = true;
-			identityVerified = false;
-			codeRequested = false;
-			confirmResult = null;
-			verifyError = '';
-			code = '';
-			codeError = '';
 		} catch (err) {
 			saveError = err instanceof ApiError ? err.message : 'Failed to save';
 		} finally {
 			saving = false;
-		}
-	}
-
-	async function requestVerify() {
-		if (!persona) return;
-		verifyError = '';
-		verifyLoading = true;
-		try {
-			await api(`/api/personas/${persona.id}/identity/verify`, { method: 'POST' });
-			codeRequested = true;
-			code = '';
-			codeError = '';
-		} catch (err) {
-			verifyError = err instanceof ApiError ? err.message : 'Failed to send code';
-		} finally {
-			verifyLoading = false;
-		}
-	}
-
-	async function confirmCode() {
-		if (!persona) return;
-		codeError = '';
-		verifyError = '';
-		if (!code.trim()) {
-			codeError = 'Code is required';
-			return;
-		}
-		confirming = true;
-		try {
-			const res = await api<{ status: string; evicted_accounts: number; cleared_personas: number }>(
-				`/api/personas/${persona.id}/identity/confirm`,
-				{ method: 'POST', body: { code: code.trim() } }
-			);
-			identityVerified = true;
-			codeRequested = false;
-			confirmResult = { evicted_accounts: res.evicted_accounts, cleared_personas: res.cleared_personas };
-		} catch (err) {
-			if (err instanceof ApiError) {
-				codeError = err.message;
-			} else {
-				codeError = 'Failed to confirm';
-			}
-		} finally {
-			confirming = false;
 		}
 	}
 </script>
@@ -208,12 +165,21 @@
 			<h2>Profile</h2>
 			<form onsubmit={save}>
 				<FormField id="name" label="Name" bind:value={name} />
-				<FormField
-					id="identity"
-					label="Identity"
-					bind:value={identity}
-					placeholder="email, phone, handle…"
-				/>
+				<div class="field">
+					<label class="label" for="identity">Identity</label>
+					<select id="identity" class="input" bind:value={identityID}>
+						<option value="">No identity</option>
+						{#each identities as identity (identity.id)}
+							<option value={identity.id}>
+								{identity.value} ({identity.status})
+							</option>
+						{/each}
+					</select>
+				</div>
+				<p class="hint">
+					Identities are added and verified in <a href="/settings">Settings</a>. A persona can
+					only point at one your account already has.
+				</p>
 				<FormField id="description" label="Description" textarea bind:value={description} rows={3} />
 				{#if saveError}
 					<p class="error" role="alert">{saveError}</p>
@@ -228,49 +194,6 @@
 				</div>
 			</form>
 		</div>
-
-		{#if persona.identity}
-			<div class="card" style="margin-top: 1rem">
-				<h2>Identity</h2>
-				<p class="identity-value mono">{persona.identity}</p>
-				{#if identityVerified}
-					<p class="success" role="status" aria-live="polite">
-						Identity verified.
-						{#if confirmResult && confirmResult.cleared_personas > 0}
-							Identity cleared from {confirmResult.cleared_personas} other persona(s).
-						{/if}
-					</p>
-				{:else if codeRequested}
-					<p class="hint" style="margin-bottom: 0.75rem">
-						Code sent to {persona.identity}. Expires in 15 min.
-					</p>
-					<FormField id="code" label="Verification code" bind:value={code} error={codeError} />
-					{#if verifyError}
-						<p class="error" role="alert">{verifyError}</p>
-					{/if}
-					<div class="btn-row">
-						<Button type="button" variant="primary" disabled={confirming} onclick={confirmCode}>
-								{confirming ? 'Confirming…' : 'Confirm'}
-							</Button>
-						<Button type="button" variant="ghost" disabled={verifyLoading} onclick={requestVerify}>
-								{verifyLoading ? 'Sending…' : 'Resend code'}
-							</Button>
-					</div>
-				{:else}
-					<p class="hint" style="margin-bottom: 0.75rem">
-						Enter your identity email → receive a code → confirm to verify.
-					</p>
-					{#if verifyError}
-						<p class="error" role="alert">{verifyError}</p>
-					{/if}
-					<div class="btn-row">
-						<Button type="button" variant="primary" disabled={verifyLoading} onclick={requestVerify}>
-								{verifyLoading ? 'Sending…' : 'Verify identity'}
-							</Button>
-					</div>
-				{/if}
-			</div>
-		{/if}
 
 		<div class="card danger-zone" style="margin-top: 1rem">
 			<h2>Danger zone</h2>
@@ -339,12 +262,6 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius-sm);
 		padding: 0.35rem 0.55rem;
-	}
-	.identity-value {
-		color: var(--text-muted);
-		font-size: 0.9rem;
-		margin: 0 0 0.75rem;
-		word-break: break-all;
 	}
 	.crumb {
 		color: var(--text-muted);

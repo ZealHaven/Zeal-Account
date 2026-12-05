@@ -138,16 +138,9 @@ func (h *OIDC) Authorize(w http.ResponseWriter, r *http.Request) {
 		areq.GrantScope(scope)
 	}
 
-	identityVerified := false
-	if persona.Identity != nil {
-		status, cerr := h.svc.ClaimStatus(ctx, *persona.Identity, acctID)
-		if cerr != nil {
-			h.log.Error("authorize: claim status", "err", cerr)
-			h.provider.WriteAuthorizeError(ctx, w, areq, fosite.ErrServerError)
-			return
-		}
-		identityVerified = status == repository.ClaimVerifiedByAccount
-	}
+	// The persona's identity (value + verification) is derived from the
+	// account identity row it points at.
+	identityVerified := persona.IdentityVerified
 
 	// The contract: sub = persona ID.
 	sess := oidc.NewSession(
@@ -280,10 +273,7 @@ func (h *OIDC) Revoke(w http.ResponseWriter, r *http.Request) {
 
 // Discovery serves /.well-known/openid-configuration.
 func (h *OIDC) Discovery(w http.ResponseWriter, r *http.Request) {
-	iss := issuer.ForRequest(r)
-	if iss == "" {
-		iss = h.issuer
-	}
+	iss := issuer.Resolve(r, h.issuer)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issuer":                                iss,
 		"authorization_endpoint":                iss + "/authorize",

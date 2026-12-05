@@ -280,6 +280,22 @@
 		padding-block: 0.75rem;
 	}
 
+	/* Collapsed rail: the label is sr-only, so a row is just its icon. The
+	   open-row padding above would otherwise make it 24px wide × 40px tall —
+	   a tall sliver. Trim the rail's inline padding and let aspect-ratio do
+	   the rest, so the icon's highlight is a perfect square with the icon
+	   centered (39 × 39 once the rail's 1px border is accounted for). */
+	.sidebar-host:not(.open) :global(aside) {
+		padding-inline: 0.25rem;
+	}
+
+	.sidebar-host:not(.open) :global(aside nav a) {
+		width: 100%;
+		aspect-ratio: 1;
+		padding: 0;
+		gap: 0;
+	}
+
 	.drawer-backdrop {
 		position: fixed;
 		inset: 0;

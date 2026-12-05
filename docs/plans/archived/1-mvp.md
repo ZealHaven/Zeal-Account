@@ -1,6 +1,6 @@
 # Zeal Account — MVP Plan
 
-**Status:** phases 0–5 + 7 implemented + integration-tested (2026-11-06); phase 5 staging rollout live at https://account.zealhaven.id; phase 6 (TOTP MFA) next
+**Status:** ARCHIVED — MVP complete (phases 0–5 implemented and integration-tested; staging live at https://account.zealhaven.id since 2026-11-04). Kept as a historical record. Post-MVP: phase 7 (organizations) shipped 2026-11-06; phase 6 (TOTP MFA) remains unimplemented.
 **Goal:** Zeal Account becomes the single authentication layer for all Zeal
 products. Users register with username + password, manage personas, and use
 their account to sign in to any Zeal product via standard OIDC — with the

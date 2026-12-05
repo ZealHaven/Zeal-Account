@@ -103,19 +103,30 @@ func TestPhase2IdentityEviction(t *testing.T) {
 	ca := newClient(t, srv.URL)
 	cb := newClient(t, srv.URL)
 
-	// Register both; each creates a persona claiming the same identity.
+	// Register both; each adds the same account identity (pending claims
+	// collide) and points a persona at it.
 	if resp, body := ca.do("POST", "/api/auth/register", map[string]string{"username": first, "password": "password one two"}); resp.StatusCode != 201 {
 		t.Fatalf("register A: %d %v", resp.StatusCode, body)
 	}
 	if resp, body := cb.do("POST", "/api/auth/register", map[string]string{"username": second, "password": "password one two"}); resp.StatusCode != 201 {
 		t.Fatalf("register B: %d %v", resp.StatusCode, body)
 	}
-	resp, body := ca.do("POST", "/api/personas", map[string]any{"name": "A-persona", "identity": identity})
+	resp, body := ca.do("POST", "/api/me/identities", map[string]string{"value": identity})
+	if resp.StatusCode != 201 {
+		t.Fatalf("identity A: %d %v", resp.StatusCode, body)
+	}
+	identityA := body["id"].(string)
+	resp, body = cb.do("POST", "/api/me/identities", map[string]string{"value": identity})
+	if resp.StatusCode != 201 {
+		t.Fatalf("identity B: %d %v", resp.StatusCode, body)
+	}
+	identityB := body["id"].(string)
+
+	resp, body = ca.do("POST", "/api/personas", map[string]any{"name": "A-persona", "identity_id": identityA})
 	if resp.StatusCode != 201 {
 		t.Fatalf("persona A: %d %v", resp.StatusCode, body)
 	}
-	personaA, _ := body["id"].(string)
-	resp, body = cb.do("POST", "/api/personas", map[string]any{"name": "B-persona", "identity": identity})
+	resp, body = cb.do("POST", "/api/personas", map[string]any{"name": "B-persona", "identity_id": identityB})
 	if resp.StatusCode != 201 {
 		t.Fatalf("persona B: %d %v", resp.StatusCode, body)
 	}
@@ -123,7 +134,7 @@ func TestPhase2IdentityEviction(t *testing.T) {
 
 	// Request OTP for A — SMTP unset, so the code is only logged. Drive
 	// verification through the repository to inject the real code.
-	resp, body = ca.do("POST", "/api/personas/"+personaA+"/identity/verify", nil)
+	resp, body = ca.do("POST", "/api/me/identities/"+identityA+"/verify", nil)
 	if resp.StatusCode != 200 {
 		t.Fatalf("verify request A: %d %v", resp.StatusCode, body)
 	}
@@ -145,14 +156,14 @@ func TestPhase2IdentityEviction(t *testing.T) {
 	}
 
 	// Wrong code → 400, nothing evicted.
-	resp, body = ca.do("POST", "/api/personas/"+personaA+"/identity/confirm", map[string]string{"code": "000000"})
+	resp, body = ca.do("POST", "/api/me/identities/"+identityA+"/confirm", map[string]string{"code": "000000"})
 	if resp.StatusCode != 400 {
 		t.Fatalf("confirm wrong code: want 400, got %d %v", resp.StatusCode, body)
 	}
 
 	// Correct code → verified; B loses the claim + persona identity AND
 	// gets a notification.
-	resp, body = ca.do("POST", "/api/personas/"+personaA+"/identity/confirm", map[string]string{"code": plain})
+	resp, body = ca.do("POST", "/api/me/identities/"+identityA+"/confirm", map[string]string{"code": plain})
 	if resp.StatusCode != 200 {
 		t.Fatalf("confirm correct code: %d %v", resp.StatusCode, body)
 	}
@@ -229,15 +240,18 @@ func TestPhase2IdentityEviction(t *testing.T) {
 	}
 
 	// Once an identity is VERIFIED by an account, no other account can
-	// even set it on a persona (the requirement: "other account can't use
-	// it") — the claim is refused outright.
-	resp, body = cb.do("POST", "/api/personas", map[string]any{"name": "reclaim", "identity": identity})
+	// claim it, and cannot point a persona at it.
+	resp, body = cb.do("POST", "/api/me/identities", map[string]string{"value": identity})
 	if resp.StatusCode != 400 {
 		t.Fatalf("re-claim verified identity: want 400, got %d %v", resp.StatusCode, body)
 	}
+	resp, body = cb.do("POST", "/api/personas", map[string]any{"name": "reclaim", "identity_id": identityA})
+	if resp.StatusCode != 404 {
+		t.Fatalf("point persona at foreign identity: want 404, got %d %v", resp.StatusCode, body)
+	}
 
 	// A re-verifying its own already-verified identity is a no-op 400.
-	resp, body = ca.do("POST", "/api/personas/"+personaA+"/identity/verify", nil)
+	resp, body = ca.do("POST", "/api/me/identities/"+identityA+"/verify", nil)
 	if resp.StatusCode != 400 {
 		t.Fatalf("A re-verify: want 400 (already verified), got %d %v", resp.StatusCode, body)
 	}

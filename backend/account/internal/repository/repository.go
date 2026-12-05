@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -32,8 +33,8 @@ func (r *Account) Create(ctx context.Context, username, passwordHash string) (mo
 	var a model.Account
 	err := r.pool.QueryRow(ctx, `
 		INSERT INTO accounts (username, password_hash)
-		VALUES ($1, $2)
-		RETURNING id, username, password_hash, created_at, updated_at
+		VALUES ($1, NULLIF($2, ''))
+		RETURNING id, username, COALESCE(password_hash, ''), created_at, updated_at
 	`, username, passwordHash).Scan(&a.ID, &a.Username, &a.PasswordHash, &a.CreatedAt, &a.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -44,12 +45,13 @@ func (r *Account) Create(ctx context.Context, username, passwordHash string) (mo
 	return a, nil
 }
 
-// GetByUsername returns the account with the given username (case-insensitive).
+// GetByUsername returns the ACTIVE account with the given username
+// (case-insensitive). Soft-deleted accounts are treated as nonexistent.
 func (r *Account) GetByUsername(ctx context.Context, username string) (model.Account, error) {
 	var a model.Account
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, username, password_hash, created_at, updated_at
-		FROM accounts WHERE lower(username) = lower($1)
+		SELECT id, username, COALESCE(password_hash, ''), created_at, updated_at
+		FROM accounts WHERE lower(username) = lower($1) AND deleted_at IS NULL
 	`, username).Scan(&a.ID, &a.Username, &a.PasswordHash, &a.CreatedAt, &a.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Account{}, ErrNotFound
@@ -60,12 +62,13 @@ func (r *Account) GetByUsername(ctx context.Context, username string) (model.Acc
 	return a, nil
 }
 
-// Get returns an account by id.
+// Get returns an ACTIVE account by id. Soft-deleted accounts are treated
+// as nonexistent everywhere (login, /api/me, /authorize).
 func (r *Account) Get(ctx context.Context, id uuid.UUID) (model.Account, error) {
 	var a model.Account
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, username, password_hash, created_at, updated_at
-		FROM accounts WHERE id = $1
+		SELECT id, username, COALESCE(password_hash, ''), created_at, updated_at
+		FROM accounts WHERE id = $1 AND deleted_at IS NULL
 	`, id).Scan(&a.ID, &a.Username, &a.PasswordHash, &a.CreatedAt, &a.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Account{}, ErrNotFound
@@ -74,6 +77,111 @@ func (r *Account) Get(ctx context.Context, id uuid.UUID) (model.Account, error) 
 		return model.Account{}, fmt.Errorf("account get: %w", err)
 	}
 	return a, nil
+}
+
+// GetAny returns an account by id INCLUDING soft-deleted rows (purge/ops).
+func (r *Account) GetAny(ctx context.Context, id uuid.UUID) (model.Account, error) {
+	var a model.Account
+	err := r.pool.QueryRow(ctx, `
+		SELECT id, username, COALESCE(password_hash, ''), deleted_at, purge_at, created_at, updated_at
+		FROM accounts WHERE id = $1
+	`, id).Scan(&a.ID, &a.Username, &a.PasswordHash, &a.DeletedAt, &a.PurgeAt, &a.CreatedAt, &a.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Account{}, ErrNotFound
+	}
+	if err != nil {
+		return model.Account{}, fmt.Errorf("account get any: %w", err)
+	}
+	return a, nil
+}
+
+// SoftDelete hides an account immediately and schedules its hard purge.
+// The deleted_at guard makes reconciliation safe under concurrency.
+func (r *Account) SoftDelete(ctx context.Context, id uuid.UUID, purgeAt time.Time) error {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE accounts SET deleted_at = now(), purge_at = $2, updated_at = now()
+		WHERE id = $1 AND deleted_at IS NULL
+	`, id, purgeAt)
+	if err != nil {
+		return fmt.Errorf("account soft delete: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ListPurgeable returns ids of soft-deleted accounts whose grace period
+// has elapsed, oldest first.
+func (r *Account) ListPurgeable(ctx context.Context, limit int) ([]uuid.UUID, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id FROM accounts
+		WHERE purge_at IS NOT NULL AND purge_at <= now()
+		ORDER BY purge_at
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("account list purgeable: %w", err)
+	}
+	defer rows.Close()
+	var out []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("account purgeable scan: %w", err)
+		}
+		out = append(out, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("account purgeable rows: %w", err)
+	}
+	return out, nil
+}
+
+// Purge hard-deletes an already soft-deleted account and its personas.
+// Personas have a RESTRICT FK to accounts, so they must go first; every
+// other dependent table cascades.
+func (r *Account) Purge(ctx context.Context, id uuid.UUID) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("account purge begin: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+
+	if _, err := tx.Exec(ctx, `DELETE FROM personas WHERE account_id = $1`, id); err != nil {
+		return fmt.Errorf("account purge personas: %w", err)
+	}
+	// The deleted_at guard prevents purging a live account (or one that was
+	// concurrently restored) even if it somehow reached the purge list.
+	tag, err := tx.Exec(ctx, `
+		DELETE FROM accounts WHERE id = $1 AND deleted_at IS NOT NULL
+	`, id)
+	if err != nil {
+		return fmt.Errorf("account purge: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("account purge commit: %w", err)
+	}
+	return nil
+}
+
+// HasPassword reports whether the account has a password credential.
+// Google-only accounts have no password_hash.
+func (r *Account) HasPassword(ctx context.Context, id uuid.UUID) (bool, error) {
+	var exists bool
+	err := r.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM accounts
+			WHERE id = $1 AND password_hash IS NOT NULL AND password_hash <> ''
+		)
+	`, id).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("account has password: %w", err)
+	}
+	return exists, nil
 }
 
 // UpdateUsername renames an account.
@@ -91,6 +199,19 @@ func (r *Account) UpdateUsername(ctx context.Context, id uuid.UUID, username str
 		return ErrNotFound
 	}
 	return nil
+}
+
+// SetPasswordIfEmpty sets a password only when the account has none. The
+// guard in the WHERE clause makes concurrent "add a password" calls safe.
+func (r *Account) SetPasswordIfEmpty(ctx context.Context, id uuid.UUID, passwordHash string) (bool, error) {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE accounts SET password_hash = $2, updated_at = now()
+		WHERE id = $1 AND (password_hash IS NULL OR password_hash = '')
+	`, id, passwordHash)
+	if err != nil {
+		return false, fmt.Errorf("account set password: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 // UpdatePassword sets a new password hash.
@@ -114,19 +235,42 @@ type Persona struct {
 
 func NewPersona(pool *pgxpool.Pool) *Persona { return &Persona{pool: pool} }
 
-const personaColumns = `id, account_id, name, identity, description, created_at, updated_at`
+// The persona's identity is a derived view of its account identity row;
+// personas never store the text themselves.
+const personaColumns = `
+	p.id, p.account_id, p.name, ai.identity, p.identity_id,
+	COALESCE(ai.status = 'verified', false) AS identity_verified,
+	p.description, p.created_at, p.updated_at`
+const personaFrom = ` FROM personas p
+	LEFT JOIN account_identities ai ON ai.id = p.identity_id`
 
-// Create inserts a persona for an account.
-func (r *Persona) Create(ctx context.Context, accountID uuid.UUID, name string, identity, description *string) (model.Persona, error) {
+// scanner is implemented by both pgx.Row and pgx.Rows.
+type scanner interface {
+	Scan(dest ...any) error
+}
+
+func scanPersona(row scanner) (model.Persona, error) {
 	var p model.Persona
+	err := row.Scan(&p.ID, &p.AccountID, &p.Name, &p.Identity, &p.IdentityID,
+		&p.IdentityVerified, &p.Description, &p.CreatedAt, &p.UpdatedAt)
+	return p, err
+}
+
+// Create inserts a persona for an account. identityID points at one of the
+// account's identity rows; the text is always derived on read.
+func (r *Persona) Create(ctx context.Context, accountID uuid.UUID, name string, identityID *uuid.UUID, description *string) (model.Persona, error) {
+	var id uuid.UUID
 	err := r.pool.QueryRow(ctx, `
-		INSERT INTO personas (account_id, name, identity, description)
+		INSERT INTO personas (account_id, name, identity_id, description)
 		VALUES ($1, $2, $3, $4)
-		RETURNING `+personaColumns,
-		accountID, name, identity, description,
-	).Scan(&p.ID, &p.AccountID, &p.Name, &p.Identity, &p.Description, &p.CreatedAt, &p.UpdatedAt)
+		RETURNING id
+	`, accountID, name, identityID, description).Scan(&id)
 	if err != nil {
 		return model.Persona{}, fmt.Errorf("persona create: %w", err)
+	}
+	p, err := r.Get(ctx, id, accountID)
+	if err != nil {
+		return model.Persona{}, fmt.Errorf("persona create reload: %w", err)
 	}
 	return p, nil
 }
@@ -134,8 +278,8 @@ func (r *Persona) Create(ctx context.Context, accountID uuid.UUID, name string, 
 // ListByAccount returns all personas of an account, oldest first.
 func (r *Persona) ListByAccount(ctx context.Context, accountID uuid.UUID) ([]model.Persona, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT `+personaColumns+` FROM personas
-		WHERE account_id = $1 ORDER BY created_at
+		SELECT `+personaColumns+personaFrom+`
+		WHERE p.account_id = $1 ORDER BY p.created_at
 	`, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("persona list: %w", err)
@@ -143,8 +287,8 @@ func (r *Persona) ListByAccount(ctx context.Context, accountID uuid.UUID) ([]mod
 	defer rows.Close()
 	var out []model.Persona
 	for rows.Next() {
-		var p model.Persona
-		if err := rows.Scan(&p.ID, &p.AccountID, &p.Name, &p.Identity, &p.Description, &p.CreatedAt, &p.UpdatedAt); err != nil {
+		p, err := scanPersona(rows)
+		if err != nil {
 			return nil, fmt.Errorf("persona scan: %w", err)
 		}
 		out = append(out, p)
@@ -154,11 +298,10 @@ func (r *Persona) ListByAccount(ctx context.Context, accountID uuid.UUID) ([]mod
 
 // Get returns one persona, verifying it belongs to the account.
 func (r *Persona) Get(ctx context.Context, id, accountID uuid.UUID) (model.Persona, error) {
-	var p model.Persona
-	err := r.pool.QueryRow(ctx, `
-		SELECT `+personaColumns+` FROM personas
-		WHERE id = $1 AND account_id = $2
-	`, id, accountID).Scan(&p.ID, &p.AccountID, &p.Name, &p.Identity, &p.Description, &p.CreatedAt, &p.UpdatedAt)
+	p, err := scanPersona(r.pool.QueryRow(ctx, `
+		SELECT `+personaColumns+personaFrom+`
+		WHERE p.id = $1 AND p.account_id = $2
+	`, id, accountID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Persona{}, ErrNotFound
 	}
@@ -169,27 +312,26 @@ func (r *Persona) Get(ctx context.Context, id, accountID uuid.UUID) (model.Perso
 }
 
 // Update patches mutable persona fields. Nil name/description leave those
-// fields unchanged; a non-nil identity writes it, and an empty/whitespace
-// identity clears it (writeIdentity=true, identity=nil).
-func (r *Persona) Update(ctx context.Context, id, accountID uuid.UUID, name, description, identity *string, writeIdentity bool) (model.Persona, error) {
-	var p model.Persona
+// fields unchanged; identityID is written only when writeIdentityID is true
+// (nil clears the persona's identity pointer).
+func (r *Persona) Update(ctx context.Context, id, accountID uuid.UUID, name, description *string, identityID *uuid.UUID, writeIdentityID bool) (model.Persona, error) {
+	var found uuid.UUID
 	err := r.pool.QueryRow(ctx, `
 		UPDATE personas SET
 			name        = COALESCE($3, name),
-			identity    = CASE WHEN $4::boolean THEN $5 ELSE identity END,
-			description = COALESCE($6, description),
+			identity_id = CASE WHEN $5::boolean THEN $6 ELSE identity_id END,
+			description = COALESCE($4, description),
 			updated_at  = now()
 		WHERE id = $1 AND account_id = $2
-		RETURNING `+personaColumns,
-		id, accountID, name, writeIdentity, identity, description,
-	).Scan(&p.ID, &p.AccountID, &p.Name, &p.Identity, &p.Description, &p.CreatedAt, &p.UpdatedAt)
+		RETURNING id
+	`, id, accountID, name, description, writeIdentityID, identityID).Scan(&found)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Persona{}, ErrNotFound
 	}
 	if err != nil {
 		return model.Persona{}, fmt.Errorf("persona update: %w", err)
 	}
-	return p, nil
+	return r.Get(ctx, found, accountID)
 }
 
 // Delete removes a persona owned by the account. Returns ErrNotFound if

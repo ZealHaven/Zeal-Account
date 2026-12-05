@@ -53,6 +53,24 @@ func startOIDCServer(t *testing.T) (*httptest.Server, func()) {
 	`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
+	// TRUNCATE accounts CASCADE also removes organizations and the OAuth
+	// clients seeded under them. Restore the public PKCE client this test
+	// needs so it does not depend on a prior `just seed` + test ordering.
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO organizations (id, name)
+		VALUES ('00000000-0000-0000-0000-000000000001', 'Zeal Haven')
+		ON CONFLICT (id) DO NOTHING;
+		INSERT INTO oauth_clients (id, name, scopes, is_public, organization_id)
+		VALUES ('zeal-test', 'Zeal Test App', '{openid,profile,email}', true,
+		        '00000000-0000-0000-0000-000000000001')
+		ON CONFLICT (id) DO NOTHING;
+		INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
+		VALUES ('zeal-test', 'http://127.0.0.1:9999/callback'),
+		       ('zeal-test', 'http://localhost:9999/callback')
+		ON CONFLICT (client_id, redirect_uri) DO NOTHING;
+	`); err != nil {
+		t.Fatalf("seed oauth client: %v", err)
+	}
 	if err := rdb.FlushDB(ctx).Err(); err != nil {
 		t.Fatalf("flush: %v", err)
 	}
@@ -160,8 +178,16 @@ func TestPhase3OIDCFlow(t *testing.T) {
 	}
 	accountID := body["account"].(map[string]any)["id"].(string)
 
+	resp, body = postJSON(t, hc, issuer+"/api/me/identities", map[string]string{
+		"value": fmt.Sprintf("oidc-%d@example.com", ts),
+	})
+	if resp.StatusCode != 201 {
+		t.Fatalf("identity: %d %v", resp.StatusCode, body)
+	}
+	identityID := body["id"].(string)
+
 	resp, body = postJSON(t, hc, issuer+"/api/personas", map[string]any{
-		"name": "OIDC Persona", "identity": fmt.Sprintf("oidc-%d@example.com", ts),
+		"name": "OIDC Persona", "identity_id": identityID,
 	})
 	if resp.StatusCode != 201 {
 		t.Fatalf("persona: %d %v", resp.StatusCode, body)
