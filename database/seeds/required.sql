@@ -81,6 +81,8 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
 VALUES ('jobhunt', 'http://localhost:5101/auth/callback'),
        ('jobhunt', 'http://127.0.0.1:5101/auth/callback'),
+       ('jobhunt', 'http://jobhunt.localhost/auth/callback'),
+       ('jobhunt', 'https://jobhunt.zealhaven.net/auth/callback'),
        ('jobhunt', 'https://jobs.zealhaven.net/auth/callback'),
        ('jobhunt', 'https://jobs.zealhaven.id/auth/callback')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;
