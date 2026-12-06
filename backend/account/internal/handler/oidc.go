@@ -205,7 +205,13 @@ func (h *OIDC) PersonaSelect(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"next": body.Next})
+	// prompt=select_account is what brought the user here. Drop it from the
+	// follow-up /authorize URL, otherwise authorize forces the picker again and
+	// the browser ping-pongs between authorize and the picker forever.
+	query := nextURL.Query()
+	query.Del("prompt")
+	nextURL.RawQuery = query.Encode()
+	writeJSON(w, http.StatusOK, map[string]string{"next": nextURL.String()})
 }
 
 // ---- POST /token ----
