@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
 )
 
 // Notification persists in-app notifications.

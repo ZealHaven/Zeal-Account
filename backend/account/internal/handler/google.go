@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"account/backend/account/internal/flash"
-	"account/backend/account/internal/google"
-	"account/backend/account/internal/service"
-	"account/backend/account/internal/session"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/flash"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/google"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/service"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/session"
 )
 
 const (

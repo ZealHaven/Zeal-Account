@@ -9,12 +9,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/ory/fosite"
 
-	"account/backend/account/internal/issuer"
-	"account/backend/account/internal/model"
-	"account/backend/account/internal/oidc"
-	"account/backend/account/internal/repository"
-	"account/backend/account/internal/service"
-	"account/backend/account/internal/session"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/issuer"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/oidc"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/service"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/session"
 )
 
 // OIDC serves the standards endpoints products use to authenticate.

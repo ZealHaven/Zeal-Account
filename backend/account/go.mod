@@ -1,4 +1,4 @@
-module account/backend/account
+module github.com/ZealHaven/Zeal-Account/backend/account
 
 go 1.26.8
 

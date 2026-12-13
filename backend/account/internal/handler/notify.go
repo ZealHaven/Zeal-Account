@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"account/backend/account/internal/repository"
-	"account/backend/account/internal/session"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/session"
 )
 
 // Notify exposes the in-app notification inbox.

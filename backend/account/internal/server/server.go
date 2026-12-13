@@ -16,15 +16,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"account/backend/account/internal/flash"
-	"account/backend/account/internal/google"
-	"account/backend/account/internal/handler"
-	"account/backend/account/internal/issuer"
-	"account/backend/account/internal/mailer"
-	"account/backend/account/internal/oidc"
-	"account/backend/account/internal/repository"
-	"account/backend/account/internal/service"
-	"account/backend/account/internal/session"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/flash"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/google"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/handler"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/issuer"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/mailer"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/oidc"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/service"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/session"
 )
 
 // Deps are the infrastructure handles the router needs.

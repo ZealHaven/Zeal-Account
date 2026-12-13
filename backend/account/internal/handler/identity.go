@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"account/backend/account/internal/mailer"
-	"account/backend/account/internal/service"
-	"account/backend/account/internal/session"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/mailer"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/service"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/session"
 )
 
 // Identity handles the email-OTP verification of a persona's identity.

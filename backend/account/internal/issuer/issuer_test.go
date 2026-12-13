@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"account/backend/account/internal/issuer"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/issuer"
 )
 
 func TestResolve(t *testing.T) {

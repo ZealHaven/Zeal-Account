@@ -15,9 +15,9 @@ import (
 
 	"log/slog"
 
-	"account/backend/account/internal/db"
-	"account/backend/account/internal/google"
-	"account/backend/account/internal/server"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/db"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/google"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/server"
 )
 
 // fakeGoogle drives the full HTTP flow without contacting Google.

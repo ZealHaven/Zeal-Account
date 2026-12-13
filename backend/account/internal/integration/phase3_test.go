@@ -23,9 +23,9 @@ import (
 	"testing"
 	"time"
 
-	"account/backend/account/internal/db"
-	"account/backend/account/internal/mailer"
-	"account/backend/account/internal/server"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/db"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/mailer"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/server"
 )
 
 // startOIDCServer boots a server whose issuer matches its own URL.

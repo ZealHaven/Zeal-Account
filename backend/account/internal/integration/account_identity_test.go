@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"account/backend/account/internal/db"
-	"account/backend/account/internal/repository"
-	"account/backend/account/internal/server"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/db"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/server"
 )
 
 // startAccountServer boots an API-only server on a clean database.

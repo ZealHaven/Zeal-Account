@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"account/backend/account/internal/db"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/db"
 )
 
 // testPassword satisfies checkPassword for every phase-7 fixture account.

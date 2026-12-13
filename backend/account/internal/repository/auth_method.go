@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
 )
 
 // AuthMethod persists the ways an account can sign in. A password is implicit

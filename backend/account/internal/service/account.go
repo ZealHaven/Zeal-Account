@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"account/backend/account/internal/model"
-	"account/backend/account/internal/password"
-	"account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/password"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
 )
 
 // Validation failures surfaced to clients as 400s.

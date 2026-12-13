@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"account/backend/account/internal/model"
-	"account/backend/account/internal/password"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/password"
 )
 
 // ErrNotFound is returned when an entity does not exist.

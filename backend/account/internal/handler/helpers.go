@@ -8,8 +8,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"account/backend/account/internal/repository"
-	"account/backend/account/internal/service"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/service"
 )
 
 // writeJSON writes a JSON response body.

@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
 )
 
 // Organization persists organizations and memberships.

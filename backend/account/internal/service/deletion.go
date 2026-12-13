@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
 )
 
 // ErrConfirmationMismatch is returned when the typed confirmation is not

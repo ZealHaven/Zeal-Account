@@ -22,8 +22,8 @@ import (
 
 	"log/slog"
 
-	"account/backend/account/internal/db"
-	"account/backend/account/internal/server"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/db"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/server"
 )
 
 // client keeps a cookie jar so sessions persist across calls.

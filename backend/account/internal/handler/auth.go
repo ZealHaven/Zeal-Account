@@ -4,9 +4,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"account/backend/account/internal/model"
-	"account/backend/account/internal/service"
-	"account/backend/account/internal/session"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/service"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/session"
 )
 
 // Auth exposes the account lifecycle: register, login, logout, me,

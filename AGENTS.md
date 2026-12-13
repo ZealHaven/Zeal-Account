@@ -29,7 +29,7 @@ the fosite integration).
 
 ## Stack and layout
 
-- Go backend in `backend/account/` (module `account/backend/account`),
+- Go backend in `backend/account/` (module `github.com/ZealHaven/Zeal-Account/backend/account`),
   [fosite](https://github.com/ory/fosite) for OAuth2/OIDC, Postgres,
   Redis.
 - SvelteKit frontend in `frontend/account/` — serves the portal (persona

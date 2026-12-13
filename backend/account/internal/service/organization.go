@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	"account/backend/account/internal/model"
-	"account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
 )
 
 // Org errors.

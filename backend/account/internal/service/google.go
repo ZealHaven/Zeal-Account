@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"account/backend/account/internal/model"
-	"account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
 )
 
 // GoogleProfile is the verified upstream identity Google gives us after an

@@ -15,10 +15,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"account/backend/account/internal/db"
-	"account/backend/account/internal/mailer"
-	"account/backend/account/internal/repository"
-	"account/backend/account/internal/server"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/db"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/mailer"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/repository"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/server"
 )
 
 // startServer boots an API-only server against the real infra, truncated.

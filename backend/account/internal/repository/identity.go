@@ -12,8 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"account/backend/account/internal/model"
-	"account/backend/account/internal/password"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/password"
 )
 
 // NormalizeIdentity canonicalizes an identity for storage and matching.

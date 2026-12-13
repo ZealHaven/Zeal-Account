@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"account/backend/account/internal/service"
-	"account/backend/account/internal/session"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/service"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/session"
 )
 
 // Deletion exposes the self-service account deletion endpoint.

@@ -12,7 +12,7 @@ import (
 	"github.com/ory/fosite/token/hmac"
 	"github.com/ory/fosite/token/jwt"
 
-	"account/backend/account/internal/issuer"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/issuer"
 )
 
 // Lifespans for issued tokens.

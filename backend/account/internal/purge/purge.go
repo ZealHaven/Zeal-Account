@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"account/backend/account/internal/service"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/service"
 )
 
 // purgeBatch caps how many accounts one tick removes.

@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"account/backend/account/internal/model"
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
 )
 
 const accountIdentityColumns = `id, account_id, identity, source, status,
