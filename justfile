@@ -86,7 +86,7 @@ build-frontend:
 
 # Build + publish as an immutable release + restart account-web (with health
 # check and rollback). Use this — not bare `npm run build` — to ship frontend
-# changes to the local instance (account.zealhaven.net → this machine).
+# changes to the local instance served by this machine.
 publish-frontend:
     ops/publish-frontend.sh
 
@@ -118,7 +118,7 @@ check-frontend:
 
 # --- staging -----------------------------------------------------------------
 
-# Ship to staging (https://account.zealhaven.id); idempotent.
+# Ship to staging (STAGING_URL / STAGING_ISSUER in .env); idempotent.
 # Requires STAGING_HOST — see the header of ops/deploy-staging.sh.
 # First-time extras (already done): cloudflared ingress + DNS route —
 # see the header of ops/deploy-staging.sh.

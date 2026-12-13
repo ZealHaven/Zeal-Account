@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Deploy Zeal Account to staging — issuer https://account.zealhaven.id.
+# Deploy Zeal Account to staging (your own host — set STAGING_ISSUER).
 #
 # Requires STAGING_HOST (ssh alias of the staging box) and accepts
-# optional STAGING_DIR / STAGING_URL. Set them in .env (git-ignored;
-# `just` exports it) or in the environment — none are stored in the repo.
+# optional STAGING_DIR / STAGING_URL / STAGING_ISSUER / STAGING_SMTP_FROM /
+# STAGING_ISSUER_HOSTS. Set them in .env (git-ignored; `just` exports it) or
+# in the environment — none are stored in the repo.
 #
 # One-time prerequisites (wired manually, kept by the server):
 #   - cloudflared ingress in ~/.cloudflared/config.yml on the server:
-#       - hostname: account.zealhaven.id
+#       - hostname: account.example.com
 #         service: http://localhost:8082
-#     plus `cloudflared tunnel route dns <tunnel> account.zealhaven.id`
+#     plus `cloudflared tunnel route dns <tunnel> account.example.com`
 #   - a user systemd lingering session (loginctl enable-linger)
 #
 # Everything below is idempotent: re-run to ship changes.
@@ -20,7 +21,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 HOST="${STAGING_HOST:?set STAGING_HOST (ssh alias of the staging box)}"
 REMOTE="${STAGING_DIR:-$HOME/Zeal/Account}"
-URL="${STAGING_URL:-https://account.zealhaven.id}"
+URL="${STAGING_URL:-https://account.example.com}"
+STAGING_ISSUER="${STAGING_ISSUER:-$URL}"
+STAGING_SMTP_FROM="${STAGING_SMTP_FROM:-noreply@example.com}"
+STAGING_ISSUER_HOSTS="${STAGING_ISSUER_HOSTS:-}"
 
 echo "==> [1/5] build backend (static; local Go is newer than the server's)"
 mkdir -p bin
@@ -51,7 +55,7 @@ ssh "$HOST" "mkdir -p '$REMOTE/bin'"
 rsync -a bin/accountd "$HOST:$REMOTE/bin/accountd"
 
 echo "==> [5/5] remote: infra, secrets, build, migrations, seeds, services"
-ssh "$HOST" "REMOTE='$REMOTE' bash -s" <<'REMOTE'
+ssh "$HOST" "REMOTE='$REMOTE' STAGING_ISSUER='$STAGING_ISSUER' STAGING_SMTP_FROM='$STAGING_SMTP_FROM' STAGING_ISSUER_HOSTS='$STAGING_ISSUER_HOSTS' bash -s" <<'REMOTE'
 set -euo pipefail
 cd "$REMOTE"
 
@@ -61,7 +65,8 @@ if [ ! -f .env ]; then
 # Staging runtime config — created by ops/deploy-staging.sh on first deploy.
 ACCOUNT_ADDR=127.0.0.1:8082
 FRONTEND_URL=http://127.0.0.1:8083
-OIDC_ISSUER=https://account.zealhaven.id
+OIDC_ISSUER=$STAGING_ISSUER
+ISSUER_HOSTS=$STAGING_ISSUER_HOSTS
 COOKIE_SECURE=true
 KEY_ENC_HEX=$(openssl rand -hex 32)
 GLOBAL_SECRET=$(openssl rand -hex 32)
@@ -76,7 +81,7 @@ SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
 SMTP_PASS=
-SMTP_FROM=noreply@zealhaven.id
+SMTP_FROM=$STAGING_SMTP_FROM
 EOF
     chmod 600 .env
     echo "    created .env (secrets generated server-side)"

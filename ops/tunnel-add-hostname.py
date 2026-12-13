@@ -5,10 +5,10 @@ The tunnel is managed from the Cloudflare dashboard (its ingress is
 pushed to the process and overrides ~/.cloudflared/config.yml), so local edits
 never take effect. This patches the remote tunnel configuration via the API,
 using the API token embedded in the origin certificate written by
-`cloudflared login` (cert-zealhaven-id.pem for zone zealhaven.id).
+`cloudflared login` (override its path with CLOUDFLARE_ORIGIN_CERT).
 
 Usage: TUNNEL_ID=<uuid> tunnel-add-hostname.py HOSTNAME SERVICE [CONFIG_PEM]
-Example: TUNNEL_ID=... tunnel-add-hostname.py account.zealhaven.id http://localhost:8082
+Example: TUNNEL_ID=... tunnel-add-hostname.py account.example.com http://localhost:8082
 """
 import base64
 import json
@@ -18,7 +18,9 @@ import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_PEM = os.path.expanduser("~/.cloudflared/cert-zealhaven-id.pem")
+DEFAULT_PEM = os.path.expanduser(
+    os.environ.get("CLOUDFLARE_ORIGIN_CERT", "~/.cloudflared/cert.pem")
+)
 # UUID of the remotely-managed tunnel — infrastructure-specific, kept out
 # of the repo; read it from the Cloudflare dashboard or `cloudflared tunnel list`.
 TUNNEL_ID = os.environ.get("TUNNEL_ID", "")
