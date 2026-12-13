@@ -64,6 +64,14 @@ type SMTPConfig struct {
 	From string
 }
 
+// Insecure development defaults. Applied only when the corresponding env
+// var is unset; Load refuses to run with them when COOKIE_SECURE=true
+// (production), including when they are set literally.
+const (
+	devKeyEncHex    = "0000000000000000000000000000000000000000000000000000000000000000"
+	devGlobalSecret = "dev-only-global-secret-change-me!!"
+)
+
 // Load reads configuration from the environment, applying defaults suitable
 // for local development.
 func Load() (Config, error) {
@@ -110,11 +118,18 @@ func Load() (Config, error) {
 	}
 	if cfg.KeyEncHex == "" {
 		// Dev-only fallback; production MUST set KEY_ENC_HEX (see .env.example).
-		cfg.KeyEncHex = "0000000000000000000000000000000000000000000000000000000000000000"
+		cfg.KeyEncHex = devKeyEncHex
 	}
 	if cfg.GlobalSecret == "" {
 		// Dev-only fallback; production MUST set GLOBAL_SECRET (32+ bytes).
-		cfg.GlobalSecret = "dev-only-global-secret-change-me!!"
+		cfg.GlobalSecret = devGlobalSecret
+	}
+	if cfg.CookieSecure && (cfg.KeyEncHex == devKeyEncHex || cfg.GlobalSecret == devGlobalSecret) {
+		// COOKIE_SECURE=true marks a production deployment. Signing keys
+		// encrypted with a public known key, or tokens HMACed with a public
+		// known secret, would be forgeable by anyone — fail closed instead
+		// of silently running on the dev defaults.
+		return Config{}, fmt.Errorf("KEY_ENC_HEX and GLOBAL_SECRET must be set when COOKIE_SECURE=true (production); refusing insecure dev defaults")
 	}
 	// Rate limits: explicit env wins; otherwise off in local dev (no TLS)
 	// so testing isn't blocked, on in production.

@@ -19,7 +19,7 @@ import (
 )
 
 // testPassword satisfies checkPassword for every phase-7 fixture account.
-const testPassword = "Correct-Horse-Battery-Staple-9"
+const testPassword = "Correct-Horse-Battery-Staple-9" // gitleaks:allow -- synthetic integration-test fixture, not a real credential
 
 func objField(t *testing.T, m map[string]any, key string) map[string]any {
 	t.Helper()
