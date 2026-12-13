@@ -10,8 +10,8 @@ optional identity string, description). It is a standard **OIDC provider**:
 other Zeal products redirect here for login, the user picks a persona, and
 the product receives JWTs whose `sub` claim is the **Persona ID**.
 
-It supersedes the older `~/Zeal/Auth` prototype. Do not build on or reference
-that codebase unless explicitly asked; it may be used as prior art (it proved
+It supersedes an earlier prototype. Do not build on or reference that
+codebase unless explicitly asked; it may be used as prior art (it proved
 the fosite integration).
 
 ## Hard rules
@@ -42,8 +42,7 @@ the fosite integration).
   via a local `replace`/`go.work` today (publish/tag later). See
   `docs/integration.md` §0 and `sdk/go/README.md`.
 - In dev the Go process serves the API and proxies the Vite dev server; in
-  production it proxies the built SvelteKit server (single front door,
-  same pattern as `~/Zeal/Monitor`).
+  production it proxies the built SvelteKit server (single front door).
 - SQL schema in `database/migrations/`, plain SQL, numbered,
   forward-only. Migrations are **schema-only — never INSERT**; data
   lives in `database/seeds/`: `required.sql` (master rows the app needs
@@ -53,10 +52,10 @@ the fosite integration).
   or `just seed` for both; deploys run `just seed-required`.
 - Task runner: `just`. See the `justfile` for canonical commands — prefer
   adding a recipe over inventing ad-hoc commands.
-- **Publish on every change** (standing instruction): after any change that
+- **Publish on every change** (maintainer workflow): after any change that
   affects this frontend — routes/components, `app.css`, or a vendored
-  design-system bump (`vendor/*.tgz`) — run `just publish-frontend` so
-  account.zealhaven.net always serves the latest. Then verify the live site
+  design-system bump (`vendor/*.tgz`) — run `just publish-frontend` so the
+  deployed instance always serves the latest. Then verify the live site
   (login → sidebar states) before calling it done.
 
 ## Conventions
@@ -99,9 +98,10 @@ Resolved in `docs/plans/archived/1-mvp.md` §9 — follow these, don't re-litiga
 - **Persona picker:** first pick per client becomes the default; the
   picker does not re-run. `prompt=select_account` forces it. Portal-side
   persona changer is a later feature.
-- **Issuer:** `https://account.zealhaven.id`; first deploy target
-  staging (ssh alias comes from `STAGING_HOST` in `.env`, never
-  committed).
+- **Issuer:** configured per deployment via `OIDC_ISSUER` (plus
+  `ISSUER_HOSTS` for multi-origin instances). Deploy targets and ssh
+  aliases come from `.env` (`STAGING_HOST`, `STAGING_ISSUER`), never
+  committed.
 - **Google sign-in / account-first identity:** `docs/plans/3-google-login.md`
   (2026-12-01). Identity is account-owned; personas point at it via
   `identity_id` (text is a snapshot). A Google-verified email matching an

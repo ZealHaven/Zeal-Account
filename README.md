@@ -4,7 +4,7 @@ Central account system for the Zeal product family. Every Zeal user pools
 here: one login account (username + password) owns one or more **personas**,
 and the Persona ID is the stable identity that all other Zeal products use.
 
-Zeal Account replaces the earlier `Zeal/Auth` prototype and is the only
+Zeal Account replaces an earlier prototype and is the only
 authentication layer for Zeal products. Authorization stays in each product.
 
 ## Concepts
@@ -103,16 +103,26 @@ show up there.
 
 ## Quick start
 
+Prerequisites:
+
+- **Go** 1.26+ (see `backend/account/go.mod`)
+- **Node.js** 22 LTS + npm (see `.nvmrc`)
+- **Docker** (local Postgres + Redis via compose)
+- **just**, **psql** (Postgres client), and **golang-migrate** (`migrate`)
+
 ```bash
 # 1. Infra
 cp .env.example .env
 just up
 
-# 2. Migrate + seed (schema, then master + demo data)
+# 2. Frontend deps (once; the design-system tarball is vendored)
+cd frontend/account && npm ci && cd ../..
+
+# 3. Migrate + seed (schema, then master + demo data)
 just migrate-up
 just seed
 
-# 3. Dev (backend + Vite dev server)
+# 4. Dev (backend + Vite dev server)
 just dev
 ```
 
@@ -141,20 +151,17 @@ just nginx
 backend/account/    Go service (OIDC provider, account/persona API)
 frontend/account/   SvelteKit app (portal + login/persona UI)
 database/migrations/ SQL schema migrations (forward-only, no data)
-database/seeds/     seed SQL — required.sql (master) + demo.sql (demo)
+database/seeds/     seed SQL — required.sql (master) + demo.sql (demo);
+                    deployment-specific rows live in git-ignored *.local.sql
 ops/                nginx / systemd / deploy helpers
 docs/               plans and design notes
 ```
 
 ## Status
 
-Phases 0–5 implemented and integration-tested. **Staging is live** at
-`https://account.zealhaven.id` (issuer `https://account.zealhaven.id`,
-deployed to staging, 2026-11-04): systemd user units
-(`accountd`, `account-web`) + docker compose (Postgres/Redis on loopback)
-behind the existing Cloudflare Tunnel; PKCE (S256) mandatory,
-full authorization-code + PKCE loop verified end-to-end against staging.
-Issuer: `https://account.zealhaven.id`. See
+Phases 0–5 implemented and integration-tested (authorization-code + PKCE
+loop verified end-to-end against a real Postgres + Redis). The issuer URL
+for a deployment is whatever `OIDC_ISSUER` configures. See
 [`docs/plans/archived/1-mvp.md`](docs/plans/archived/1-mvp.md).
 
 Account deletion is available in `/settings`: it signs the account out and
@@ -166,4 +173,4 @@ TOTP MFA, portal-side persona changer, production deploy.
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
