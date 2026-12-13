@@ -34,13 +34,19 @@ migrate-new name:
 # --- seeds -------------------------------------------------------------------
 # Idempotent (ON CONFLICT DO NOTHING) — safe to re-run at any time.
 
-# Master data the app needs to function (all environments, after migrate-up)
+# Master data the app needs to function (all environments, after migrate-up).
+# A git-ignored database/seeds/required.local.sql overlay, when present, is
+# applied afterwards (first-party clients intentionally kept out of VCS).
 seed-required:
     psql "{{db_url}}" -v ON_ERROR_STOP=1 -f database/seeds/required.sql
+    @if [ -f database/seeds/required.local.sql ]; then echo "Applying local seed overlay: database/seeds/required.local.sql"; psql "{{db_url}}" -v ON_ERROR_STOP=1 -f database/seeds/required.local.sql; fi
 
-# Demo/test rows — local dev and integration tests only, never production
+# Demo/test rows — local dev and integration tests only, never production.
+# A git-ignored database/seeds/demo-account.local.sql overlay (local demo
+# superadmin account), when present, is applied afterwards.
 seed-demo:
     psql "{{db_url}}" -v ON_ERROR_STOP=1 -f database/seeds/demo.sql
+    @if [ -f database/seeds/demo-account.local.sql ]; then echo "Applying local demo account overlay: database/seeds/demo-account.local.sql"; psql "{{db_url}}" -v ON_ERROR_STOP=1 -f database/seeds/demo-account.local.sql; fi
 
 # Both files (local dev, fresh-DB test runs)
 seed: seed-required seed-demo

@@ -1,0 +1,22 @@
+-- TEMPLATE for a local-only demo login account (superadmin).
+--
+-- Usage:
+--   cp database/seeds/demo-account.local.sql.example \
+--      database/seeds/demo-account.local.sql   (git-ignored)
+--   # fill in the argon2id hash below, then: just seed-demo
+--
+-- Get the hash either by registering the account through the portal
+-- (`just dev` → /register; hashes with internal/password, argon2id) and
+-- applying only the membership INSERT, or by generating one with
+-- password.Hash from within the backend module. Never commit the
+-- filled-in file, and never seed a demo account into production.
+
+\set ON_ERROR_STOP on
+BEGIN;
+
+INSERT INTO accounts (username, password_hash)
+VALUES ('demo', '<argon2id-hash>')
+ON CONFLICT ((lower(username))) DO NOTHING;
+
+
+COMMIT;

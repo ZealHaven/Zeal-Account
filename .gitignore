@@ -2,8 +2,12 @@
 bin/
 # deps
 node_modules/
-# env
+# env (keep .env.example tracked)
 .env
+.env.*
+!.env.example
+# local-only seed overlays (demo account, first-party clients) — never commit
+database/seeds/*.local.sql
 # build output
 frontend/account/.svelte-kit/
 frontend/account/build/

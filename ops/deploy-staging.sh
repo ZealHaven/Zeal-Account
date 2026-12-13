@@ -33,6 +33,7 @@ echo "==> [3/5] sync source -> $HOST:$REMOTE"
 rsync -a --delete \
     --exclude '.git/' \
     --exclude '.env' \
+    --exclude 'database/seeds/*.local.sql' \
     --exclude 'node_modules/' \
     --exclude 'bin/' \
     --exclude 'frontend/account/build/' \

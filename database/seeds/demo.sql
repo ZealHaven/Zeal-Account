@@ -20,7 +20,11 @@ UPDATE oauth_clients
 SET organization_id = '00000000-0000-0000-0000-000000000001'
 WHERE id = 'zeal-test' AND organization_id IS NULL;
 
-
+-- Demo login account: deliberately NOT seeded from version control.
+-- Copy database/seeds/demo-account.local.sql.example to
+-- database/seeds/demo-account.local.sql (git-ignored), fill in an
+-- argon2id password hash, and `just seed-demo` will apply it when
+-- present. DEMO CREDENTIAL ONLY: never seed production with it.
 
 INSERT INTO oauth_client_redirect_uris (client_id, redirect_uri)
 VALUES ('zeal-test', 'http://127.0.0.1:9999/callback'),
