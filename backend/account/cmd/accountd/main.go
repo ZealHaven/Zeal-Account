@@ -62,6 +62,7 @@ func main() {
 		RDB:               rdb,
 		Secure:            cfg.CookieSecure,
 		Issuer:            cfg.Issuer,
+		IssuerHosts:       cfg.IssuerHosts,
 		KeyEncHex:         cfg.KeyEncHex,
 		GlobalSecret:      cfg.GlobalSecret,
 		RateLimitsEnabled: cfg.RateLimitsEnabled,

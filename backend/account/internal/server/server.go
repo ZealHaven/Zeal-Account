@@ -34,6 +34,7 @@ type Deps struct {
 	RDB          *redis.Client
 	Secure       bool
 	Issuer       string
+	IssuerHosts  issuer.Hosts
 	KeyEncHex    string
 	GlobalSecret string
 	SMTP         mailer.Config
@@ -59,7 +60,7 @@ func New(d Deps) (http.Handler, error) {
 	r.Use(middleware.Recoverer)
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			iss := issuer.Resolve(r, d.Issuer)
+			iss := issuer.ResolveWithHosts(r, d.Issuer, d.IssuerHosts)
 			next.ServeHTTP(w, r.WithContext(issuer.WithIssuer(r.Context(), iss)))
 		})
 	})
@@ -89,7 +90,7 @@ func New(d Deps) (http.Handler, error) {
 	personaH := handler.NewPersona(svc, sessions, d.Log)
 	identityH := handler.NewIdentity(svc, sessions, mail, d.Log)
 	notifyH := handler.NewNotify(notifyRepo, sessions, d.Log)
-	orgH := handler.NewOrganization(orgSvc, sessions, d.Log)
+	orgH := handler.NewOrganization(orgSvc, sessions, d.Issuer, d.IssuerHosts, d.Log)
 	limiter := handler.NewRateLimiter(d.RDB, d.RateLimitsEnabled)
 
 	// --- OIDC provider -------------------------------------------------------
@@ -112,7 +113,7 @@ func New(d Deps) (http.Handler, error) {
 		return nil, err
 	}
 	oidcH := handler.NewOIDC(provider, keys, personaRepo, clientRepo, sessions, svc,
-		oidc.NewPersonaDefault(d.Pool), d.Issuer, d.Log)
+		oidc.NewPersonaDefault(d.Pool), d.Issuer, d.IssuerHosts, d.Log)
 
 	// --- health --------------------------------------------------------------
 	r.Get("/healthz", handler.Healthz)

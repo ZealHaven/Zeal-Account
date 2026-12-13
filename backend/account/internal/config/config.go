@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/issuer"
 )
 
 // Config holds all runtime settings for accountd.
@@ -20,8 +22,11 @@ type Config struct {
 	DatabaseURL string
 	// RedisURL is a Redis connection string, e.g. "redis://localhost:6379/0".
 	RedisURL string
-	// Issuer is the public OIDC issuer URL, e.g. "https://account.zealhaven.id".
+	// Issuer is the public OIDC issuer URL, e.g. "https://account.example.com".
 	Issuer string
+	// IssuerHosts optionally maps additional request hosts to their
+	// canonical issuer (ISSUER_HOSTS env); nil uses issuer.DefaultHosts.
+	IssuerHosts issuer.Hosts
 	// CookieSecure marks session cookies Secure. False for local dev.
 	CookieSecure bool
 	// Google sign-in as an upstream OIDC provider. Disabled when creds unset.
@@ -83,12 +88,17 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	issuerHosts, err := issuer.ParseHosts(os.Getenv("ISSUER_HOSTS"))
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
 		Addr:         getenv("ACCOUNT_ADDR", "127.0.0.1:8082"),
 		FrontendURL:  os.Getenv("FRONTEND_URL"),
 		DatabaseURL:  os.Getenv("DATABASE_URL"),
 		RedisURL:     os.Getenv("REDIS_URL"),
 		Issuer:       getenv("OIDC_ISSUER", "http://localhost:8082"),
+		IssuerHosts:  issuerHosts,
 		CookieSecure: os.Getenv("COOKIE_SECURE") == "true",
 		Google: GoogleConfig{
 			ClientID:     os.Getenv("GOOGLE_CLIENT_ID"),

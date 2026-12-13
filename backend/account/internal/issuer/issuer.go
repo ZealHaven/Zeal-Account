@@ -5,6 +5,7 @@ package issuer
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -13,38 +14,75 @@ import (
 
 type ctxKey struct{}
 
-// hostToIssuer maps a request host (without port) to its canonical issuer.
-var hostToIssuer = map[string]string{
-	"account.local":         "http://account.local",
-	"account.zealhaven.net": "https://account.zealhaven.net",
-	"localhost":             "http://localhost:8082",
-	"127.0.0.1":             "http://127.0.0.1:8082",
+// Hosts maps a request host (without port) to its canonical issuer URL.
+// Deployments serving several public origins from one instance configure
+// this via ISSUER_HOSTS; see ParseHosts.
+type Hosts map[string]string
+
+// DefaultHosts are the built-in loopback/local-development mappings used
+// when ISSUER_HOSTS is unset. Public deployments should set ISSUER_HOSTS
+// explicitly instead of relying on compiled-in hostnames.
+var DefaultHosts = Hosts{
+	"account.local": "http://account.local",
+	"localhost":     "http://localhost:8082",
+	"127.0.0.1":     "http://127.0.0.1:8082",
 }
 
-// ForHost returns the canonical issuer for a host (port stripped), or "".
-func ForHost(host string) string {
+// ParseHosts parses an ISSUER_HOSTS value: comma-separated
+// "host=issuerURL" pairs, e.g.
+// "account.example.com=https://account.example.com,account.local=http://account.local".
+// An empty value yields nil (callers fall back to DefaultHosts).
+func ParseHosts(s string) (Hosts, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, nil
+	}
+	hosts := Hosts{}
+	for _, pair := range strings.Split(s, ",") {
+		host, iss, ok := strings.Cut(strings.TrimSpace(pair), "=")
+		host, iss = strings.TrimSpace(host), strings.TrimSpace(iss)
+		if !ok || host == "" || iss == "" {
+			return nil, fmt.Errorf("issuer: invalid ISSUER_HOSTS entry %q (want host=issuerURL)", pair)
+		}
+		hosts[host] = strings.TrimRight(iss, "/")
+	}
+	return hosts, nil
+}
+
+// ForHost returns the canonical issuer for a host (port stripped) under
+// hosts, or "" when unmapped. A nil hosts uses DefaultHosts.
+func ForHost(host string, hosts Hosts) string {
 	if i := strings.LastIndex(host, ":"); i >= 0 {
 		host = host[:i]
 	}
-	return hostToIssuer[host]
+	if hosts == nil {
+		hosts = DefaultHosts
+	}
+	return hosts[host]
 }
 
-// ForRequest returns the canonical issuer for r, or "" if unknown.
-func ForRequest(r *http.Request) string {
+// ForRequest returns the canonical issuer for r under hosts, or "" if
+// unknown. A nil hosts uses DefaultHosts.
+func ForRequest(r *http.Request, hosts Hosts) string {
 	if r == nil {
 		return ""
 	}
-	return ForHost(r.Host)
+	return ForHost(r.Host, hosts)
 }
 
-// Resolve returns the issuer for a request: the canonical mapping when the
-// request arrives on the origin it describes, otherwise the configured
-// issuer. A request carrying an explicit port that differs from the mapped
-// issuer's port is an ephemeral origin (httptest servers, proxied dev ports),
-// so the configured issuer is authoritative — otherwise a test server on a
-// random port would advertise the hardcoded :8082 URL.
+// Resolve returns the issuer for a request under the default host map.
 func Resolve(r *http.Request, configured string) string {
-	mapped := ForRequest(r)
+	return ResolveWithHosts(r, configured, nil)
+}
+
+// ResolveWithHosts returns the issuer for a request: the canonical mapping
+// when the request arrives on the origin it describes, otherwise the
+// configured issuer. A request carrying an explicit port that differs from
+// the mapped issuer's port is an ephemeral origin (httptest servers,
+// proxied dev ports), so the configured issuer is authoritative — otherwise
+// a test server on a random port would advertise the hardcoded :8082 URL.
+func ResolveWithHosts(r *http.Request, configured string, hosts Hosts) string {
+	mapped := ForRequest(r, hosts)
 	if mapped == "" || configured == "" {
 		if mapped != "" {
 			return mapped

@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/ZealHaven/Zeal-Account/backend/account/internal/issuer"
 	"github.com/ZealHaven/Zeal-Account/backend/account/internal/model"
 	"github.com/ZealHaven/Zeal-Account/backend/account/internal/service"
 	"github.com/ZealHaven/Zeal-Account/backend/account/internal/session"
@@ -14,14 +15,16 @@ import (
 
 // Organization handles org, member, and app management endpoints.
 type Organization struct {
-	svc      *service.OrganizationService
-	sessions *session.Store
-	log      *slog.Logger
+	svc         *service.OrganizationService
+	sessions    *session.Store
+	issuer      string
+	issuerHosts issuer.Hosts
+	log         *slog.Logger
 }
 
 // NewOrganization wires the handler.
-func NewOrganization(svc *service.OrganizationService, sessions *session.Store, log *slog.Logger) *Organization {
-	return &Organization{svc: svc, sessions: sessions, log: log}
+func NewOrganization(svc *service.OrganizationService, sessions *session.Store, issuer string, issuerHosts issuer.Hosts, log *slog.Logger) *Organization {
+	return &Organization{svc: svc, sessions: sessions, issuer: issuer, issuerHosts: issuerHosts, log: log}
 }
 
 func (h *Organization) account(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
@@ -401,12 +404,13 @@ func (h *Organization) OIDCInfo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	// discovery subset
+	// discovery subset, resolved per-request like the OIDC endpoints
+	iss := issuer.ResolveWithHosts(r, h.issuer, h.issuerHosts)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"issuer":                 "https://account.zealhaven.id",
-		"authorization_endpoint": "https://account.zealhaven.id/authorize",
-		"token_endpoint":         "https://account.zealhaven.id/token",
-		"userinfo_endpoint":      "https://account.zealhaven.id/userinfo",
-		"jwks_uri":               "https://account.zealhaven.id/.well-known/jwks.json",
+		"issuer":                 iss,
+		"authorization_endpoint": iss + "/authorize",
+		"token_endpoint":         iss + "/token",
+		"userinfo_endpoint":      iss + "/userinfo",
+		"jwks_uri":               iss + "/.well-known/jwks.json",
 	})
 }

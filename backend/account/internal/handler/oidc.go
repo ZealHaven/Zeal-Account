@@ -19,15 +19,16 @@ import (
 
 // OIDC serves the standards endpoints products use to authenticate.
 type OIDC struct {
-	provider fosite.OAuth2Provider
-	keys     *oidc.KeyService
-	personas *repository.Persona
-	clients  *repository.Client
-	sessions *session.Store
-	svc      *service.Account
-	defaults *oidc.PersonaDefault
-	issuer   string
-	log      *slog.Logger
+	provider    fosite.OAuth2Provider
+	keys        *oidc.KeyService
+	personas    *repository.Persona
+	clients     *repository.Client
+	sessions    *session.Store
+	svc         *service.Account
+	defaults    *oidc.PersonaDefault
+	issuer      string
+	issuerHosts issuer.Hosts
+	log         *slog.Logger
 }
 
 // NewOIDC wires the handler.
@@ -40,18 +41,20 @@ func NewOIDC(
 	svc *service.Account,
 	defaults *oidc.PersonaDefault,
 	issuer string,
+	issuerHosts issuer.Hosts,
 	log *slog.Logger,
 ) *OIDC {
 	return &OIDC{
-		provider: provider,
-		keys:     keys,
-		personas: personas,
-		clients:  clients,
-		sessions: sessions,
-		svc:      svc,
-		defaults: defaults,
-		issuer:   issuer,
-		log:      log,
+		provider:    provider,
+		keys:        keys,
+		personas:    personas,
+		clients:     clients,
+		sessions:    sessions,
+		svc:         svc,
+		defaults:    defaults,
+		issuer:      issuer,
+		issuerHosts: issuerHosts,
+		log:         log,
 	}
 }
 
@@ -279,7 +282,7 @@ func (h *OIDC) Revoke(w http.ResponseWriter, r *http.Request) {
 
 // Discovery serves /.well-known/openid-configuration.
 func (h *OIDC) Discovery(w http.ResponseWriter, r *http.Request) {
-	iss := issuer.Resolve(r, h.issuer)
+	iss := issuer.ResolveWithHosts(r, h.issuer, h.issuerHosts)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issuer":                                iss,
 		"authorization_endpoint":                iss + "/authorize",
