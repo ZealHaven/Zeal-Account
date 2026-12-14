@@ -1,5 +1,5 @@
 {
-  "name": "@zeal/account",
+  "name": "@zeal-haven/account",
   "version": "0.1.0",
   "description": "Browser SDK for Zeal Account (BFF model) — wraps OIDC behind a thin session client.",
   "type": "module",

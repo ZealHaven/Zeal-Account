@@ -1,4 +1,4 @@
-# @zeal/account — browser SDK
+# @zeal-haven/account — browser SDK
 
 Thin browser client for [Zeal Account](../../README.md) using the **BFF
 model**: your Go backend mounts the Account BFF Handler (see
@@ -12,13 +12,13 @@ theft surface.
 ## Install
 
 ```bash
-npm install @zeal/account
+npm install @zeal-haven/account
 ```
 
 ## Usage
 
 ```ts
-import { createZealAuth } from "@zeal/account";
+import { createZealAuth } from "@zeal-haven/account";
 
 const auth = createZealAuth({ apiBase: "/auth" }); // matches the Go mount
 

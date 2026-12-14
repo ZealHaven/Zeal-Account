@@ -61,7 +61,7 @@ func main() {
 Point the frontend at it:
 
 ```ts
-import { createZealAuth } from "@zeal/account"; // see sdk/ts
+import { createZealAuth } from "@zeal-haven/account"; // see sdk/ts
 const auth = createZealAuth({ apiBase: "/auth" });
 auth.login();                    // → GET /auth/login → 302 to Account
 const persona = await auth.getSession(); // → GET /auth/me
